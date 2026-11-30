@@ -2,6 +2,8 @@ import Flutter
 import UIKit
 import CoreBluetooth
 import CoreLocation
+// NEHotspotNetwork.fetchCurrent：读手机当前连接的 WiFi 名称（2026-11-30，选择 WiFi 页标「当前连接」）
+import NetworkExtension
 // PHPhotoLibrary / PHAssetChangeRequest 在 Photos 里（PhotosUI 只给 PHPicker 那套）。
 // 靠 PhotosUI 的伞头间接带出来能不能编过依赖模块的 re-export 规则，显式写一行不留悬念。
 import Photos
@@ -101,6 +103,8 @@ final class DeviceApiHandler: NSObject {
       requestBluetooth(result)
     case "requestLocationPermission":
       requestLocation(result)
+    case "getCurrentWifiSsid":
+      currentWifiSsid(result)
     case "requestCameraPermission":
       requestCamera(result)
     case "openGallery":
@@ -229,6 +233,20 @@ final class DeviceApiHandler: NSObject {
       }
     } else {
       result(buildStatus())
+    }
+  }
+
+  // MARK: - 当前 WiFi
+
+  /// 手机当前连接的 WiFi 名称；取不到回空串（2026-11-30，同小程序 wx.getConnectedWifi）。
+  ///
+  /// 需要两样都满足，否则系统回 nil：① 「Access WiFi Information」能力（Runner.entitlements 的
+  /// `com.apple.developer.networking.wifi-info`，App ID 也要开这项）；② 已授权定位（Dart 侧先调 requestLocationPermission）。
+  private func currentWifiSsid(_ result: @escaping FlutterResult) {
+    NEHotspotNetwork.fetchCurrent { network in
+      DispatchQueue.main.async {
+        result(network?.ssid ?? "")
+      }
     }
   }
 

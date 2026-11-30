@@ -14,9 +14,14 @@
     <uses-permission android:name="android.permission.BLUETOOTH_ADMIN" android:maxSdkVersion="30"/>
     <uses-permission android:name="android.permission.BLUETOOTH_CONNECT"/>
     <uses-permission android:name="android.permission.BLUETOOTH_SCAN" android:usesPermissionFlags="neverForLocation"/>
-    <!-- 仅 Android ≤11（API ≤30）BLE 扫描需要定位；12+ 已由 BLUETOOTH_SCAN(neverForLocation) 覆盖，
-         限定 maxSdkVersion 避免新系统上多声明一个商店审核会追问的敏感权限。 -->
-    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION" android:maxSdkVersion="30"/>
+    <!-- 定位两处用：① Android ≤11（API ≤30）BLE 扫描需要定位（12+ 由 BLUETOOTH_SCAN(neverForLocation) 覆盖）；
+         ② WiFi 配网「选择WiFi」页读手机当前连接的 WiFi 名称，标「当前连接」（2026-11-30 产品确认新增）：
+         WiFi 名称属于位置敏感信息，各版本都要精确定位授权，所以去掉原来的 maxSdkVersion="30"。
+         Android 12+ 申请精确定位必须同时申请粗略定位，故一起声明；用户只给「大致位置」时读不到名称，不标注。
+         ACCESS_WIFI_STATE 是安装即授予的普通权限，WifiManager 读连接信息需要它。 -->
+    <uses-permission android:name="android.permission.ACCESS_FINE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_COARSE_LOCATION"/>
+    <uses-permission android:name="android.permission.ACCESS_WIFI_STATE"/>
     <!-- BLE 连接保活前台服务（BleConnectionService）：连接期间挂通知提升进程优先级，
          否则国产 ROM 切出 App 一分钟内就杀进程，「切出 15 分钟 / 息屏 30 分钟才断开」无从谈起。
          API 34+ 强制要求按类型声明；connectedDevice 类型的前置权限由 BLUETOOTH_CONNECT 满足。 -->

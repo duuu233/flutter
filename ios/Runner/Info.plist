@@ -140,7 +140,7 @@
 	<key>NSBluetoothPeripheralUsageDescription</key>
 	<string>BoltStar uses Bluetooth to connect to your photo frame and transfer photos.</string>
 	<key>NSLocationWhenInUseUsageDescription</key>
-	<string>BoltStar uses your location only to search for nearby Bluetooth photo frames.</string>
+	<string>BoltStar uses your location only to search for nearby Bluetooth photo frames and to show which Wi-Fi your phone is connected to during Wi-Fi setup.</string>
 	<key>NSPhotoLibraryUsageDescription</key>
 	<string>BoltStar needs access to your photos so you can choose pictures to show on your photo frame.</string>
 	<key>NSPhotoLibraryAddUsageDescription</key>

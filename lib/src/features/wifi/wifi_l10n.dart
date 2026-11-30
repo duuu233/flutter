@@ -42,7 +42,18 @@ extension WifiL10n on AppL10n {
     'Wi-Fiが見つからない場合は手動で入力してください',
   );
   // 2026-11-05 去掉 2.4G 限制（同小程序）：标题与搜不到提示不再写 2.4G
+  /// 手动输入入口下的频段建议（2026-11-30，同小程序 .wifi-band-hint）。
+  String get wifiBandHint => pick(
+    '建议优先连接 2.4GHz Wi-Fi',
+    'We recommend connecting to 2.4 GHz Wi-Fi',
+    '2.4GHzのWi-Fiへの接続をおすすめします',
+  );
   String get wifiListHead => pick('设备附近的WiFi', 'Wi-Fi near the device', 'デバイス付近のWi-Fi');
+  /// 名称后的标签（2026-11-30）：同名 2.4G / 5G 都扫到 = 双频合一；手机当前连接的 WiFi。
+  String get wifiTagDualBand => pick('双频', 'Dual-band', 'デュアルバンド');
+  String get wifiTagConnected => pick('当前连接', 'Connected', '接続中');
+  /// 列表末尾展开收起的 5G（2026-11-30）。
+  String get wifiShowMore => pick('查看更多', 'Show more', 'もっと見る');
   String get wifiRescan => pick('重新搜索', 'Search again', '再検索');
   String get wifiConnectingDevice => pick('正在连接设备...', 'Connecting to device...', 'デバイスに接続中...');
   String get wifiSearchingNetwork => pick('正在搜索网络...', 'Searching for networks...', 'ネットワークを検索中...');

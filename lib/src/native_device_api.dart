@@ -102,6 +102,19 @@ class NativeDeviceApi {
     return DevicePermissionStatus.fromMap(result);
   }
 
+  /// 手机当前连接的 WiFi 名称（2026-11-30，WiFi 配网「选择WiFi」页标「当前连接」）。
+  ///
+  /// 需要已授权定位（安卓精确定位、iOS 使用期间）；iOS 另需「Access WiFi Information」能力。
+  /// 取不到（没授权、没连 WiFi、通道未实现）一律返回空串，不抛错。
+  static Future<String> getCurrentWifiSsid() async {
+    try {
+      final ssid = await _channel.invokeMethod<String>('getCurrentWifiSsid');
+      return (ssid ?? '').trim();
+    } catch (_) {
+      return '';
+    }
+  }
+
   static Future<DevicePermissionStatus> requestCameraPermission() async {
     final result = await _channel.invokeMapMethod<String, dynamic>(
       'requestCameraPermission',

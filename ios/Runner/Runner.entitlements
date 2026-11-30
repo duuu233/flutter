@@ -11,5 +11,10 @@
 	<array>
 		<string>applinks:badmin.boltfox.cn</string>
 	</array>
+	<!-- WiFi 配网「选择WiFi」页读手机当前连接的 WiFi 名称（NEHotspotNetwork.fetchCurrent，2026-11-30）：
+	     需在 Apple Developer 的 App ID 打开「Access WiFi Information」能力（自动签名时 Xcode 的
+	     Signing & Capabilities 也会同步），并已授权定位。 -->
+	<key>com.apple.developer.networking.wifi-info</key>
+	<true/>
 </dict>
 </plist>

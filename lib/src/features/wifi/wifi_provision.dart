@@ -9,6 +9,7 @@ import '../../network/iot/iot_client.dart';
 import '../../shared/l10n/app_l10n.dart';
 import '../../state.dart';
 import 'wifi_l10n.dart';
+import 'wifi_passwords.dart';
 
 /// 搜索页选中的 WiFi 版设备（配网三页之间内存交接，不进路由参数）。
 class WifiProvisionTarget {
@@ -282,6 +283,8 @@ abstract final class WifiProvision {
         );
       }
       onStep(3, 'done');
+      // 设备连上云端说明密码对：记住这次的名称与密码，下次配网自动带出（2026-11-30，同小程序）；失败不记
+      unawaited(WifiPasswords.remember(credentials.ssid, credentials.password));
       return bound.deviceId;
     } finally {
       final open = session;

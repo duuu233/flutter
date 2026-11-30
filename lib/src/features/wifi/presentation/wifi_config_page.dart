@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import '../../../routes/app_routes.dart';
@@ -7,6 +9,7 @@ import '../../../shared/widgets/figma_common.dart';
 import '../../../shared/widgets/home_figma_common.dart';
 import '../../../state.dart';
 import '../wifi_l10n.dart';
+import '../wifi_passwords.dart';
 import '../wifi_provision.dart';
 import 'wifi_glyphs.dart';
 import 'wifi_list_page.dart';
@@ -15,7 +18,10 @@ import 'wifi_provision_page.dart';
 /// WiFi 版设备配网第二步：WiFi 账号密码，同步小程序 `subpackages/device/wifi-config`。
 ///   · 名称由列表页带过来（选「手动输入」时为空，用户自己填）；名称后的切换图标回到 WiFi 列表重选；
 ///   · 密码默认加密显示，右侧小眼睛切换明文 / 密文；「下一步」把名称 / 密码交给配网流程
-///     （内存交接，**密码不进路由**），进配网状态页。
+///     （内存交接，**密码不进路由**），进配网状态页；
+///   · 2026-11-30（同小程序）：名称对上配网成功过的 WiFi 时自动带出记住的密码（[WifiPasswords]，配网成功后才记）；
+///     改名称时，密码若还是自动带出的就跟着换成新名称记住的（没有则清空），用户自己输入的密码不动。
+///     名称不自动填（产品要求，手机当前连接的 WiFi 只在列表里标「当前连接」）。
 class WifiConfigPage extends StatefulWidget {
   const WifiConfigPage({super.key, required this.state, this.initialSsid = ''});
 
@@ -31,8 +37,50 @@ class _WifiConfigPageState extends State<WifiConfigPage> {
   final TextEditingController _password = TextEditingController();
   bool _showPassword = false;
 
+  /// 上一次按它带出密码的名称（输入框光标移动也会触发监听，名称没变不重查）。
+  String _lastSsid = '';
+
+  /// 上次自动带出的密码：密码框还是它（或为空）才允许跟着名称换，否则视为用户自己输入的。
+  String? _autoPassword;
+
+  @override
+  void initState() {
+    super.initState();
+    _lastSsid = widget.initialSsid.trim();
+    _ssid.addListener(_onSsidChanged);
+    if (_lastSsid.isNotEmpty) {
+      unawaited(_fillRememberedPassword(_lastSsid));
+    }
+  }
+
+  void _onSsidChanged() {
+    final ssid = _ssid.text.trim();
+    if (ssid == _lastSsid) {
+      return;
+    }
+    _lastSsid = ssid;
+    unawaited(_fillRememberedPassword(ssid));
+  }
+
+  /// 带出该名称记住的密码（没记过则清掉自动带出的）；查询期间名称又变了、或用户已自己输入密码，就不动。
+  Future<void> _fillRememberedPassword(String ssid) async {
+    final password = ssid.isEmpty ? '' : await WifiPasswords.recall(ssid);
+    if (!mounted || _ssid.text.trim() != ssid) {
+      return;
+    }
+    final current = _password.text;
+    if (current.isNotEmpty && current != _autoPassword) {
+      return;
+    }
+    _autoPassword = password;
+    if (current != password) {
+      _password.text = password;
+    }
+  }
+
   @override
   void dispose() {
+    _ssid.removeListener(_onSsidChanged);
     _ssid.dispose();
     _password.dispose();
     super.dispose();

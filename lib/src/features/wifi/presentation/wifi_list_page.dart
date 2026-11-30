@@ -9,8 +9,10 @@ import '../../../routes/app_routes.dart';
 import '../../../shared/l10n/app_l10n.dart';
 import '../../../shared/widgets/figma_common.dart';
 import '../../../state.dart';
+import '../phone_wifi.dart';
 import '../wifi_l10n.dart';
 import '../wifi_provision.dart';
+import '../wifi_scan_list.dart';
 import '../wifi_widgets.dart';
 import 'wifi_config_page.dart';
 import 'wifi_glyphs.dart';
@@ -21,7 +23,13 @@ import 'wifi_glyphs.dart';
 ///   → 显示列表（名称 + 信号格）→ 点一行即带名称进账号密码页 → 配网状态页下发参数。
 ///
 ///   · 列表来自设备扫描，不用手机扫：iOS 拿不到附近列表、手机扫到的也不一定是设备那边收得到的；
-///     本设备是双频芯片，5G、2.4G 都列出（只留 2.4G 的过滤 10-28 取消、10-29 恢复，2026-11-05 再次取消，同小程序）；
+///     本设备是双频芯片，按设备回的信道分频段（频段过滤 10-28 取消、10-29 恢复、11-05 再次取消）。
+///     2026-11-30 起（同小程序）默认只显示 2.4G，5G 收起：列表末尾「查看更多」点开后接在 2.4G 后面（不加标识）；
+///     没带信道的（乐鑫标准格式）分不出频段，照常显示；顶部手动输入入口下加灰字「建议优先连接 2.4GHz Wi-Fi」；
+///   · 双频合一（2026-11-30）：同名设备既在 2.4G 信道又在 5G 信道扫到 → 名称后标「双频」，算 2.4G、信号取 2.4G 那路；
+///     设备只扫到其中一路时分辨不出；
+///   · 手机当前连接的 WiFi（2026-11-30，[PhoneWifi]）：进页时申请定位（拒绝就不标），在列表里就置顶并标「当前连接」
+///     （5G 的在展开后的 5G 部分置顶），晚到也会重排；名称不自动填进账号密码页（产品要求）；
 ///   · 搜一个显示一个（2026-11-11，仿搜索设备页，同小程序）：设备每回一批，没显示过的按信号从强到弱逐条亮出
 ///     （间隔 [_revealInterval]，新行淡入）；头部「正在搜索网络...」只在一条都还没有时显示，列表出来后头部即换成
 ///     「重新搜索」（可随时重搜，旧一轮结果作废）；后台照旧收后续批次，最后一批后再等 5 秒才算结束，不再挂着转圈；
@@ -37,13 +45,6 @@ class WifiListPage extends StatefulWidget {
   State<WifiListPage> createState() => _WifiListPageState();
 }
 
-class _WifiItem {
-  const _WifiItem(this.ssid, this.rssi);
-
-  final String ssid;
-  final int rssi;
-}
-
 class _WifiListPageState extends State<WifiListPage> {
   /// 等设备回 WiFi 列表的上限 60 秒；设备报错会立即结束，不必等满。
   static const Duration _scanTimeout = Duration(seconds: 60);
@@ -51,7 +52,7 @@ class _WifiListPageState extends State<WifiListPage> {
   /// 搜一个显示一个：每隔多久亮出下一条（2026-11-11）。
   static const Duration _revealInterval = Duration(milliseconds: 100);
 
-  List<_WifiItem> _list = const [];
+  List<WifiScanItem> _list = const [];
   bool _scanning = true;
   bool _connecting = true; // true 连接设备中 / false 设备扫描中
   String _tip = '';
@@ -60,15 +61,43 @@ class _WifiListPageState extends State<WifiListPage> {
   /// 每轮搜索一个序号：列表出来后可随时重新搜索，旧一轮之后回来的批次 / 结果一律作废。
   int _scanSeq = 0;
 
-  /// 逐条亮出：最新整理好的完整列表、已亮出的名称、下一拍定时器。
-  List<_WifiItem> _revealAll = const [];
+  /// 设备回的累计原始列表：手机 WiFi 名称晚到、点「查看更多」时据此重排；新一轮搜索清空。
+  List<BlufiWifi>? _raw;
+
+  /// 最新整理好的完整列表（含收起的 5G）。
+  List<WifiScanItem> _all = const [];
+
+  /// 已点「查看更多」：本轮搜索 5G 一起显示，重新搜索时收起。
+  bool _showMore = false;
+
+  /// 手机当前连接的 WiFi 名称，取不到为空。
+  String _phoneSsid = '';
+
+  /// 逐条亮出：当前该显示的列表（未展开时不含 5G）、已亮出的名称、下一拍定时器。
+  List<WifiScanItem> _revealAll = const [];
   final Set<String> _revealShown = <String>{};
   Timer? _revealTimer;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) => _scan());
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      unawaited(_loadPhoneWifi());
+      unawaited(_scan());
+    });
+  }
+
+  /// 手机当前连接的 WiFi：和设备扫描同时进行（先申请定位），拿到时列表已经出来就按它重排（置顶 + 标注）。
+  Future<void> _loadPhoneWifi() async {
+    final ssid = await PhoneWifi.currentSsid();
+    if (!mounted || ssid.isEmpty) {
+      return;
+    }
+    _phoneSsid = ssid;
+    final raw = _raw;
+    if (raw != null) {
+      _apply(raw);
+    }
   }
 
   @override
@@ -81,28 +110,49 @@ class _WifiListPageState extends State<WifiListPage> {
     super.dispose();
   }
 
-  /// 设备回的列表整理成页面数据：去掉名称为空的隐藏网络、同名取信号强的、按信号排序。
-  /// 不按频段过滤（2026-11-05 再次取消只留 2.4G，5G、2.4G 都显示）。
-  static List<_WifiItem> _toList(List<BlufiWifi> list) {
-    final best = <String, BlufiWifi>{};
-    for (final item in list) {
-      final ssid = item.ssid.trim();
-      if (ssid.isEmpty) {
-        continue;
-      }
-      final current = best[ssid];
-      if (current == null || item.rssi > current.rssi) {
-        best[ssid] = item;
-      }
+  /// 当前该显示的：未展开时去掉 5G。
+  List<WifiScanItem> _visible(List<WifiScanItem> all) =>
+      _showMore ? all : all.where((item) => !item.folded).toList();
+
+  /// 收起的 5G 条数：> 0 且未展开时列表末尾显示「查看更多」。
+  int get _moreCount => _all.where((item) => item.folded).length;
+
+  /// 设备回的累计列表（或手机 WiFi 名称、展开状态变了）重新整理后上屏：扫描中交给逐条亮出，扫描结束后整表刷新。
+  void _apply(List<BlufiWifi> raw) {
+    _raw = raw;
+    final all = buildWifiScanList(raw, phoneSsid: _phoneSsid);
+    if (_scanning) {
+      _reveal(all);
+      return;
     }
-    return best.entries.map((e) => _WifiItem(e.key, e.value.rssi)).toList()
-      ..sort((a, b) => b.rssi.compareTo(a.rssi));
+    setState(() {
+      _all = all;
+      _list = _visible(all);
+    });
   }
 
-  /// 搜一个显示一个：[all] 是最新整理好的完整列表（去重、按信号排序）。已亮出的跟着刷新信号与位置，
-  /// 没亮出的立即亮一条（定时器空闲时），其余每隔 [_revealInterval] 按信号从强到弱再亮一条。
-  void _reveal(List<_WifiItem> all) {
-    _revealAll = all;
+  /// 查看更多：收起的 5G 接在后面显示（扫描中一次亮出已收到的，之后新来的照常逐条亮出）。
+  void _showMoreWifi() {
+    if (_showMore) {
+      return;
+    }
+    _showMore = true;
+    if (_scanning) {
+      _revealShown.addAll(_all.where((item) => item.folded).map((item) => item.ssid));
+    }
+    final raw = _raw;
+    if (raw != null) {
+      _apply(raw);
+    } else {
+      setState(() {});
+    }
+  }
+
+  /// 搜一个显示一个：[all] 是最新整理好的完整列表（去重、分频段、排序），只逐条亮出当前该显示的部分（未展开时不含 5G）。
+  /// 已亮出的跟着刷新信号与位置，没亮出的立即亮一条（定时器空闲时），其余每隔 [_revealInterval] 按顺序再亮一条。
+  void _reveal(List<WifiScanItem> all) {
+    _all = all;
+    _revealAll = _visible(all);
     if (_revealTimer != null) {
       _renderRevealed();
       return;
@@ -117,6 +167,8 @@ class _WifiListPageState extends State<WifiListPage> {
     }
     final pending = _revealAll.where((item) => !_revealShown.contains(item.ssid)).toList();
     if (pending.isEmpty) {
+      // 没有新的可亮：已亮出的照样按最新信号、排序、标注刷新（如手机 WiFi 名称晚到）
+      _renderRevealed();
       return;
     }
     _revealShown.add(pending.first.ssid);
@@ -167,6 +219,9 @@ class _WifiListPageState extends State<WifiListPage> {
       _connecting = true;
       _tip = '';
       _list = const [];
+      _raw = null;
+      _all = const [];
+      _showMore = false;
     });
     BlufiSession session;
     try {
@@ -201,7 +256,7 @@ class _WifiListPageState extends State<WifiListPage> {
           }
           batches++;
           debugPrint('[WiFi列表] 第 $batches 批，累计 ${all.length} 条，距发出扫描 ${watch.elapsedMilliseconds}ms');
-          _reveal(_toList(all));
+          _apply(all);
         },
       );
     } on BlufiException catch (error) {
@@ -236,13 +291,16 @@ class _WifiListPageState extends State<WifiListPage> {
       });
       return;
     }
-    final items = _toList(list);
-    debugPrint('[WiFi列表] 设备返回 ${list.length} 条（$batches 批），显示 ${items.length} 条，含收尾等待共 ${watch.elapsedMilliseconds}ms');
-    // 收尾：还没逐条亮出的一次补齐（最后一批后已等 5 秒，正常早已亮完）
+    final items = buildWifiScanList(list, phoneSsid: _phoneSsid);
+    debugPrint('[WiFi列表] 设备返回 ${list.length} 条（$batches 批），整理后 ${items.length} 个网络'
+        '（5G ${items.where((item) => item.folded).length} 个），含收尾等待共 ${watch.elapsedMilliseconds}ms');
+    // 收尾：还没逐条亮出的一次补齐（最后一批后已等 5 秒，正常早已亮完）；只扫到 5G 时默认列表为空，不出「没有搜到」
     _resetReveal();
     setState(() {
       _scanning = false;
-      _list = items;
+      _raw = list;
+      _all = items;
+      _list = _visible(items);
       _tip = items.isEmpty ? l10n.wifiScanNo24G : '';
     });
   }
@@ -268,12 +326,21 @@ class _WifiListPageState extends State<WifiListPage> {
             behavior: HitTestBehavior.opaque,
             onTap: () => _goConfig(''),
             child: Padding(
-              padding: const EdgeInsets.symmetric(vertical: 10),
+              padding: const EdgeInsets.fromLTRB(0, 10, 0, 3),
               child: Text(
                 l10n.wifiManualHint,
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Color(0xFF8B9098), fontSize: 13),
               ),
+            ),
+          ),
+          // 频段建议（2026-11-30 产品要求，同小程序 .wifi-band-hint）：紧跟手动输入入口下方，同样灰字，不可点
+          Padding(
+            padding: const EdgeInsets.only(bottom: 10),
+            child: Text(
+              l10n.wifiBandHint,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFF8B9098), fontSize: 13),
             ),
           ),
           FigmaGlassCard(
@@ -368,12 +435,24 @@ class _WifiListPageState extends State<WifiListPage> {
                                 // 与小程序同一枚图标（badge-wifi.svg，见 wifi_glyphs.dart）
                                 const WifiBadgeGlyph(size: 20),
                                 const SizedBox(width: 10),
+                                // 名称 + 标签：名称过长省略号，标签紧跟名称不被挤掉（2026-11-30）
                                 Expanded(
-                                  child: Text(
-                                    _list[i].ssid,
-                                    maxLines: 1,
-                                    overflow: TextOverflow.ellipsis,
-                                    style: const TextStyle(color: Color(0xFF2A2D32), fontSize: 15),
+                                  child: Row(
+                                    children: [
+                                      Flexible(
+                                        child: Text(
+                                          _list[i].ssid,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: const TextStyle(color: Color(0xFF2A2D32), fontSize: 15),
+                                        ),
+                                      ),
+                                      // 双频合一橙色、当前连接绿色；展开的 5G 不加标识（同小程序）
+                                      if (_list[i].band == WifiBand.dual)
+                                        _WifiTag(text: l10n.wifiTagDualBand, color: const Color(0xFFFF6421)),
+                                      if (_list[i].current)
+                                        _WifiTag(text: l10n.wifiTagConnected, color: const Color(0xFF0E9F87)),
+                                    ],
                                   ),
                                 ),
                                 // 信号强度：信号格（与搜索设备列表同一组件）
@@ -385,6 +464,27 @@ class _WifiListPageState extends State<WifiListPage> {
                           ),
                         ),
                       ],
+                    ),
+                  ),
+                // 查看更多（2026-11-30，同小程序 .wifi-more）：有收起的 5G 且未展开时显示在列表末尾，
+                // 点开后 5G 接在后面，本轮不再收起
+                if (_moreCount > 0 && !_showMore)
+                  GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: _showMoreWifi,
+                    child: Padding(
+                      padding: const EdgeInsets.only(top: 12, bottom: 4),
+                      child: Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text(
+                            l10n.wifiShowMore,
+                            style: const TextStyle(color: Color(0xFF5C6470), fontSize: 13),
+                          ),
+                          const SizedBox(width: 2),
+                          const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF5C6470)),
+                        ],
+                      ),
                     ),
                   ),
                 // 手动输入：橙字居中，列表下方；列表出来即显示（2026-11-11）
@@ -411,6 +511,28 @@ class _WifiListPageState extends State<WifiListPage> {
           const SizedBox(height: 24),
         ],
       ),
+    );
+  }
+}
+
+/// 名称后的小标签（2026-11-30，同小程序 .wifi-item__tag）：描边 + 浅底，颜色由 [color] 定。
+class _WifiTag extends StatelessWidget {
+  const _WifiTag({required this.text, required this.color});
+
+  final String text;
+  final Color color;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      margin: const EdgeInsets.only(left: 6),
+      padding: const EdgeInsets.symmetric(horizontal: 5, vertical: 1),
+      decoration: BoxDecoration(
+        color: color.withValues(alpha: 0.06),
+        border: Border.all(color: color.withValues(alpha: 0.5), width: 0.5),
+        borderRadius: BorderRadius.circular(4),
+      ),
+      child: Text(text, style: TextStyle(color: color, fontSize: 10, height: 1.4)),
     );
   }
 }

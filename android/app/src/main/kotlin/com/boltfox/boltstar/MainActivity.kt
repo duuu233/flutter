@@ -13,6 +13,7 @@ import android.graphics.BitmapFactory
 import android.graphics.Matrix
 import android.media.ExifInterface
 import android.net.Uri
+import android.net.wifi.WifiManager
 import android.os.Build
 import android.os.PowerManager
 import android.provider.MediaStore
@@ -66,11 +67,14 @@ class MainActivity : FlutterActivity() {
                 bluetoothPermissions(),
                 4101,
             )
+            // 精确 + 粗略一起申请：Android 12+ 只申请精确定位会被系统忽略（2026-11-30，WiFi 配网读当前 WiFi 名称用）
             "requestLocationPermission" -> requestRuntimePermissions(
                 result,
-                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION),
+                arrayOf(Manifest.permission.ACCESS_FINE_LOCATION, Manifest.permission.ACCESS_COARSE_LOCATION),
                 4102,
             )
+            // 手机当前连接的 WiFi 名称（2026-11-30，选择 WiFi 页标「当前连接」，同小程序 wx.getConnectedWifi）
+            "getCurrentWifiSsid" -> result.success(currentWifiSsid())
             "requestCameraPermission" -> requestRuntimePermissions(
                 result,
                 arrayOf(Manifest.permission.CAMERA),
@@ -586,6 +590,28 @@ class MainActivity : FlutterActivity() {
                 // 12+ 由 BLUETOOTH_SCAN(neverForLocation) 覆盖，无需定位。
                 Manifest.permission.ACCESS_FINE_LOCATION,
             )
+        }
+    }
+
+    /**
+     * 手机当前连接的 WiFi 名称；取不到返回空串（2026-11-30）。
+     *
+     * 名称是位置敏感信息：没有精确定位授权、或定位开关关着时，系统返回 `<unknown ssid>`。
+     * `WifiManager.connectionInfo` 在 API 31 标了 deprecated，但调用方有精确定位授权且定位开着时，
+     * 系统仍返回真实名称（WifiServiceImpl 按能否读扫描结果决定是否隐去 SSID），不必改走 NetworkCallback。
+     * 能按 UTF-8 解出的名称带双引号返回；解不出的是十六进制串，和设备扫到的名称对不上，按取不到处理。
+     */
+    private fun currentWifiSsid(): String {
+        if (!isGranted(Manifest.permission.ACCESS_FINE_LOCATION)) {
+            return ""
+        }
+        return try {
+            val wifi = applicationContext.getSystemService(Context.WIFI_SERVICE) as? WifiManager ?: return ""
+            @Suppress("DEPRECATION")
+            val raw = wifi.connectionInfo?.ssid ?: return ""
+            if (raw.length >= 2 && raw.startsWith("\"") && raw.endsWith("\"")) raw.substring(1, raw.length - 1) else ""
+        } catch (_: Exception) {
+            ""
         }
     }
 

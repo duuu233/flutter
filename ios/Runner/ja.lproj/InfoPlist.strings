@@ -1,7 +1,7 @@
 /* システム権限ダイアログの文言（日本語）。キーは Info.plist と揃えること。 */
 "NSBluetoothAlwaysUsageDescription" = "フォトフレームの検索・接続と写真のキャストにBluetoothを使用します。";
 "NSBluetoothPeripheralUsageDescription" = "フォトフレームへの接続と写真の転送にBluetoothを使用します。";
-"NSLocationWhenInUseUsageDescription" = "位置情報は近くのBluetoothフォトフレームの検索にのみ使用します。";
+"NSLocationWhenInUseUsageDescription" = "位置情報は、近くのBluetoothフォトフレームの検索と、Wi-Fi設定時にスマートフォンが接続中のWi-Fiを表示するためにのみ使用します。";
 "NSPhotoLibraryUsageDescription" = "フォトフレームにキャストする写真を選ぶため、写真ライブラリへのアクセスが必要です。";
 "NSPhotoLibraryAddUsageDescription" = "AIで生成した画像を写真ライブラリに保存します。";
 "NSCameraUsageDescription" = "写真を撮影してフォトフレームにキャストするため、カメラを使用します。";
