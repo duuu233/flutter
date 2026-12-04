@@ -39,7 +39,7 @@ class MyDevicesPage extends StatefulWidget {
   final List<MyDeviceOverview>? devices;
 
   /// 进页默认 Tab（2026-11-12 同小程序）：首页点 WiFi 版设备卡传 [MyDevicesTab.wifi]、蓝牙版传 [MyDevicesTab.ble]，
-  /// 按「用户选过」处理——之后列表刷新不被默认规则改掉，该类没有设备就显示该 Tab 的空态。
+  /// 按「用户选过」处理——两类都有时列表刷新不被默认规则改掉；只有一类时以实际有的为准（2026-12-04，Tab 此时不显示）。
   /// 为空（六宫格「我的设备」、我的页入口）按 [_MyDevicesPageState._defaultWifiTab]。
   final MyDevicesTab? initialTab;
 
@@ -130,12 +130,26 @@ class _MyDevicesPageState extends State<MyDevicesPage> {
   /// 设备列表滚动位置：新连上的设备排到第一张时要平滑滚回顶部（对齐小程序 2026-11-02）。
   final ScrollController _scroll = ScrollController();
 
-  /// 当前 Tab（2026-11-06 同小程序）：true = WiFi版，false = 蓝牙版。用户点过之前每次按 [_defaultWifiTab] 选，点过之后保持不变（不持久化）。
+  /// 当前 Tab（2026-11-06 同小程序）：true = WiFi版，false = 蓝牙版。每次构建按 [_resolveWifiTab] 定。
   bool _wifiTab = true;
-  bool _tabChosen = false;
+
+  /// 用户选过的 Tab（点过 Tab 或首页设备卡带进来；null = 没选过，不持久化）。只剩一类时让位给那一类，又有两类时恢复。
+  bool? _chosenWifiTab;
 
   /// 默认 Tab：WiFi 版在前（同原分组顺序）；WiFi 版没有设备而蓝牙版有，就落到蓝牙版；两类都没有落在 WiFi 版（显示空态 + 添加）。
   bool _defaultWifiTab(int wifiCount, int bleCount) => wifiCount > 0 || bleCount == 0;
+
+  /// 显示哪一类（2026-12-04 同小程序 `resolveDeviceTab`）：两类都有（显示 Tab）时按用户选过的、没选过按默认规则；
+  /// 只有一类时就是那一类（不显示 Tab，选过的另一类也不停在看不到切换入口的空 Tab）；都没有按选过的 / 默认规则，只决定空态。
+  bool _resolveWifiTab(int wifiCount, int bleCount) {
+    if (wifiCount > 0 && bleCount == 0) {
+      return true;
+    }
+    if (bleCount > 0 && wifiCount == 0) {
+      return false;
+    }
+    return _chosenWifiTab ?? _defaultWifiTab(wifiCount, bleCount);
+  }
 
   @override
   void initState() {
@@ -143,12 +157,12 @@ class _MyDevicesPageState extends State<MyDevicesPage> {
     final tab = widget.initialTab;
     if (tab != null) {
       _wifiTab = tab == MyDevicesTab.wifi;
-      _tabChosen = true;
+      _chosenWifiTab = _wifiTab;
     }
   }
 
   void _switchTab(bool wifi) {
-    _tabChosen = true;
+    _chosenWifiTab = wifi;
     if (wifi == _wifiTab) {
       return;
     }
@@ -192,9 +206,9 @@ class _MyDevicesPageState extends State<MyDevicesPage> {
     final l10n = AppL10n.of(context);
     final wifiCount = _devices.where((device) => device.wifi).length;
     final bleCount = _devices.length - wifiCount;
-    if (!_tabChosen) {
-      _wifiTab = _defaultWifiTab(wifiCount, bleCount);
-    }
+    _wifiTab = _resolveWifiTab(wifiCount, bleCount);
+    // 同时有 WiFi 版和蓝牙版才显示 Tab 切换（2026-12-04 同小程序 showDeviceTabs）；只有一类时直接列出那一类，都没有显示空态
+    final showTabs = wifiCount > 0 && bleCount > 0;
     final failed = _devices.isEmpty && widget.loadError;
     return FigmaScreen(
       title: l10n.devMyDevicesTitle,
@@ -210,13 +224,15 @@ class _MyDevicesPageState extends State<MyDevicesPage> {
               alignment: Alignment.centerRight,
               child: _AddDeviceButton(onTap: widget.onAddDevice),
             ),
-            const SizedBox(height: 12),
-            _DeviceTypeTabs(
-              wifi: _wifiTab,
-              wifiLabel: l10n.wifiBadge,
-              bleLabel: l10n.bleBadge,
-              onChanged: _switchTab,
-            ),
+            if (showTabs) ...[
+              const SizedBox(height: 12),
+              _DeviceTypeTabs(
+                wifi: _wifiTab,
+                wifiLabel: l10n.wifiBadge,
+                bleLabel: l10n.bleBadge,
+                onChanged: _switchTab,
+              ),
+            ],
           ],
           const SizedBox(height: 12),
           Expanded(
@@ -248,11 +264,12 @@ class _MyDevicesPageState extends State<MyDevicesPage> {
 
   List<Widget> _tabCards(BuildContext context, int count) {
     final l10n = AppL10n.of(context);
-    // 当前 Tab 没有设备：默认设备图 + 右下角加号，整块点击进搜索设备页
+    // 没有设备：默认设备图 + 右下角加号，整块点击进搜索设备页。2026-12-04 起只有一类时直接显示那一类，
+    // 空态只在一台设备都没有时出现（此时不显示 Tab），标题改为「暂无设备」（同小程序）
     if (count == 0) {
       return [
         _EmptyTab(
-          title: _wifiTab ? l10n.devEmptyWifiTab : l10n.devEmptyBleTab,
+          title: l10n.devEmptyTitle,
           desc: l10n.devEmptyTabAdd,
           onTap: widget.onAddDevice,
         ),
