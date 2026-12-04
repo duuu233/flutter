@@ -8,6 +8,7 @@ import '../../shared/widgets/app_toast.dart';
 import '../../shared/widgets/app_widgets.dart' show AppLoadingDialog;
 import '../../state.dart';
 import 'wifi_l10n.dart';
+import 'wifi_state_dialog.dart';
 
 /// WiFi 版设备的云端状态：loading 查询中 / online 在线 / sleeping 休眠中 / shutdown 已关机 / offline 离线 /
 /// unknown 查不到（403 未绑定、503、网络失败等）。同小程序 `utils/wifi-status.js`：
@@ -56,6 +57,45 @@ String wifiBlockedTip(AppL10n l10n, WifiOnlineStatus status) => switch (status) 
   WifiOnlineStatus.offline => l10n.wifiOfflineTip,
   _ => '',
 };
+
+/// 有弹框的状态（2026-12-04，同小程序 `utils/wifi-state-dialog.js`）：离线 / 已关机；其余没有（照旧 toast）。
+WifiStateDialogKind? wifiStateDialogKindOf(WifiOnlineStatus status) => switch (status) {
+  WifiOnlineStatus.offline => WifiStateDialogKind.offline,
+  WifiOnlineStatus.shutdown => WifiStateDialogKind.shutdown,
+  _ => null,
+};
+
+/// 点击入口被拦下后的提示（2026-12-04）：明确离线 / 已关机弹对应的框（离线可重新联网，见 `wifi_state_dialog.dart`）；
+/// 休眠 / 本地模式照旧 toast 各自的提示；其余（查不到等）toast [fallbackTip]，没给就不提示。
+void notifyWifiBlocked(BuildContext context, WifiOnlineStatus status, {String fallbackTip = ''}) {
+  final kind = wifiStateDialogKindOf(status);
+  if (kind != null) {
+    showWifiStateDialog(context, kind);
+    return;
+  }
+  final tip = wifiBlockedTip(AppL10n.of(context), status);
+  final text = tip.isNotEmpty ? tip : fallbackTip;
+  if (text.isNotEmpty) {
+    AppToast.warn(context, text);
+  }
+}
+
+/// 页面手里只有提示文案时（2026-12-04：投屏严格口径、轮播 / 休眠保存、接口 4041 补查、投屏结果）：离线提示
+/// [WifiL10n.wifiOfflineTip] 弹离线框、关机提示 [WifiL10n.wifiShutdownTip] 弹关机框，返回 true；
+/// 其余返回 false，由页面照旧 toast。
+bool offerWifiStateDialog(BuildContext context, String tip) {
+  final l10n = AppL10n.of(context);
+  final kind = tip == l10n.wifiOfflineTip
+      ? WifiStateDialogKind.offline
+      : tip == l10n.wifiShutdownTip
+      ? WifiStateDialogKind.shutdown
+      : null;
+  if (kind == null) {
+    return false;
+  }
+  showWifiStateDialog(context, kind);
+  return true;
+}
 
 /// 一台 WiFi 版设备的云端状态（不走蓝牙：在线 / 信号 / 电量都来自 IoT GET /api/device/info）。
 @immutable
@@ -173,7 +213,7 @@ class WifiStatusStore extends ChangeNotifier {
 }
 
 /// 投屏入口用：确认 WiFi 版设备在线才往下走。明确离线 / 休眠 / 关机时提示并返回 false；
-/// 查不到（503 / 网络等）放行，由投屏接口裁决（离线回 4041）。
+/// 查不到（503 / 网络等）放行，由投屏接口裁决（离线回 4041）。2026-12-04：离线 / 已关机改弹框（[notifyWifiBlocked]）。
 Future<bool> ensureWifiDeviceOnline(BuildContext context, DeviceItem device) async {
   WifiOnlineStatus state;
   try {
@@ -184,9 +224,8 @@ Future<bool> ensureWifiDeviceOnline(BuildContext context, DeviceItem device) asy
   if (!context.mounted) {
     return false;
   }
-  final tip = wifiBlockedTip(AppL10n.of(context), state);
-  if (tip.isNotEmpty) {
-    AppToast.warn(context, tip);
+  if (wifiBlockedTip(AppL10n.of(context), state).isNotEmpty) {
+    notifyWifiBlocked(context, state);
     return false;
   }
   return true;
@@ -198,12 +237,13 @@ Future<bool> ensureWifiDeviceOnline(BuildContext context, DeviceItem device) asy
 ///   · 先看 [WifiStatusStore] 里已有的状态（进页查询 + WS 推送保持最新）：明确离线 / 休眠 / 关机 / 本地模式直接提示，不发请求；
 ///   · 已知在线直接放行（[fresh] 时仍现查一次）；查询中 / 状态未知 / [fresh] 时现查一次（loading「检查设备」），
 ///     只有在线放行，否则提示（查不到给「设备不在线」）。[useKnown]=false 时不看已有状态、一律现查。
+///   · 2026-12-04：明确离线 / 已关机（已知或现查）改弹对应的框（[notifyWifiBlocked]），弹框不等用户选择、直接返回 false。
 Future<bool> requireWifiOnline(BuildContext context, DeviceItem device, {bool fresh = false, bool useKnown = true}) async {
   final l10n = AppL10n.of(context);
   final known = useKnown ? WifiStatusStore.instance.of(device.id).status : WifiOnlineStatus.unknown;
   final knownTip = wifiBlockedTip(l10n, known);
   if (knownTip.isNotEmpty) {
-    AppToast.warn(context, knownTip);
+    notifyWifiBlocked(context, known);
     return false;
   }
   if (known == WifiOnlineStatus.online && !fresh) {
@@ -224,8 +264,7 @@ Future<bool> requireWifiOnline(BuildContext context, DeviceItem device, {bool fr
   if (state == WifiOnlineStatus.online) {
     return true;
   }
-  final tip = wifiBlockedTip(l10n, state);
-  AppToast.warn(context, tip.isNotEmpty ? tip : l10n.wifiNotOnlineTip);
+  notifyWifiBlocked(context, state, fallbackTip: l10n.wifiNotOnlineTip);
   return false;
 }
 
@@ -241,7 +280,8 @@ Future<String> wifiOfflineTipFor(AppL10n l10n, String deviceNo) async {
 
 /// 投屏严格口径（2026-10-29 同小程序 `projectBlockedTip`：我的相册再次投屏、预览页「开始投屏」）：
 /// 只放行在线；离线 / 本地模式 / 查不到（状态未知）一律「设备不在线」，休眠 / 关机沿用各自提示。
-/// 返回给用户看的提示，可投时返回空串。
+/// 返回给用户看的提示，可投时返回空串。2026-12-04：明确离线改返回离线提示，调用方交给 [offerWifiStateDialog] 弹框
+/// （已关机本就是关机提示，同样弹框）；本地模式 / 查不到仍是「设备不在线」。
 Future<String> wifiProjectBlockedTip(AppL10n l10n, DeviceItem device) async {
   WifiOnlineStatus state;
   try {
@@ -251,7 +291,7 @@ Future<String> wifiProjectBlockedTip(AppL10n l10n, DeviceItem device) async {
   }
   return switch (state) {
     WifiOnlineStatus.online => '',
-    WifiOnlineStatus.sleeping || WifiOnlineStatus.shutdown => wifiBlockedTip(l10n, state),
+    WifiOnlineStatus.sleeping || WifiOnlineStatus.shutdown || WifiOnlineStatus.offline => wifiBlockedTip(l10n, state),
     _ => l10n.wifiNotOnlineTip,
   };
 }

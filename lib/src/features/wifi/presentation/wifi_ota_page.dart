@@ -527,7 +527,8 @@ class _WifiOtaPageState extends State<WifiOtaPage> with WidgetsBindingObserver {
     final l10n = AppL10n.of(context);
     final tip = wifiBlockedTip(l10n, _deviceState);
     if (tip.isNotEmpty) {
-      AppToast.warn(context, tip);
+      // 2026-12-04：明确离线 / 已关机弹对应的框（离线可重新联网），休眠 / 本地模式照旧提示
+      notifyWifiBlocked(context, _deviceState);
       return;
     }
     final confirmed = await showAppConfirmDialog(

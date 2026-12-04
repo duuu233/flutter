@@ -241,6 +241,8 @@ class _WifiCastResultPageState extends State<WifiCastResultPage> {
     if (_disposed) return;
     final type = _typeValue!;
     final renderMode = _renderMode!;
+    // 投屏途中设备离线 / 关机（接口 4041 补查后的离线 / 关机提示，见 WifiProjection.projectOne）：这一轮结束后弹对应的框（2026-12-04）
+    var blockedTip = '';
     for (var n = 0; n < indexes.length; n++) {
       if (_disposed) return;
       final index = indexes[n];
@@ -303,6 +305,9 @@ class _WifiCastResultPageState extends State<WifiCastResultPage> {
         _step = result.sent ? _stepSent : failStep;
         _stepState = result.sent ? 'done' : 'fail';
       });
+      if (!result.sent && (result.message == l10n.wifiOfflineTip || result.message == l10n.wifiShutdownTip)) {
+        blockedTip = result.message;
+      }
       var text = result.message.isNotEmpty ? result.message : l10n.wifiCastStage(result.status);
       // 写相册记录时不改阶段文案：100% 只显示「已发送，屏幕即将刷新」（2026-10-29 同小程序），过程只进日志
       if (result.sent) {
@@ -344,6 +349,9 @@ class _WifiCastResultPageState extends State<WifiCastResultPage> {
           ? l10n.wifiCarouselAddFailed
           : '';
     });
+    if (blockedTip.isNotEmpty && mounted) {
+      offerWifiStateDialog(context, blockedTip);
+    }
   }
 
   /// 重试未成功的（接口失败）：同样按「本轮最后一张刷屏」。

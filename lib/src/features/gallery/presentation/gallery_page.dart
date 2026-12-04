@@ -927,12 +927,15 @@ class _GalleryPageState extends State<GalleryPage> with RouteAware {
     try {
       final l10n = AppL10n.of(context);
       // 2026-10-29（同小程序）：离线 / 本地模式 / 状态未知一律提示「设备不在线」（休眠 / 关机沿用各自提示）；删除照片不受影响
+      // 2026-12-04：明确离线 / 已关机弹对应的框（离线可重新联网），其余照旧提示
       final blocked = await wifiProjectBlockedTip(l10n, device);
       if (!mounted) {
         return;
       }
       if (blocked.isNotEmpty) {
-        AppToast.warn(context, blocked);
+        if (!offerWifiStateDialog(context, blocked)) {
+          AppToast.warn(context, blocked);
+        }
         return;
       }
       final paths = <String>[];

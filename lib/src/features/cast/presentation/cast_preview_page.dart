@@ -1311,6 +1311,7 @@ class _CastPreviewPageState extends State<CastPreviewPage>
     }
     setState(() => _projecting = true);
     // WiFi 版（2026-10-29 同小程序）：点「开始投屏」再查一次状态，离线 / 本地模式 / 状态未知不允许（休眠 / 关机沿用各自提示）
+    // 2026-12-04：明确离线 / 已关机弹对应的框（离线可重新联网），其余照旧提示
     if (widget.device.isWifi) {
       final blocked = await wifiProjectBlockedTip(AppL10n.of(context), widget.device);
       if (!mounted) {
@@ -1318,7 +1319,9 @@ class _CastPreviewPageState extends State<CastPreviewPage>
       }
       if (blocked.isNotEmpty) {
         setState(() => _projecting = false);
-        AppToast.warn(context, blocked);
+        if (!offerWifiStateDialog(context, blocked)) {
+          AppToast.warn(context, blocked);
+        }
         return;
       }
     }

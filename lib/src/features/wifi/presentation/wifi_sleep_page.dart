@@ -113,7 +113,10 @@ class _WifiSleepPageState extends State<WifiSleepPage> {
       }
       if (mounted) {
         setState(() => _saving = false);
-        AppToast.warn(context, tip);
+        // 2026-12-04：离线 / 已关机弹对应的框（离线可重新联网），其余照旧提示
+        if (!offerWifiStateDialog(context, tip)) {
+          AppToast.warn(context, tip);
+        }
       }
       return;
     }

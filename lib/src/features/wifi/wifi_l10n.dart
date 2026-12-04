@@ -215,6 +215,62 @@ extension WifiL10n on AppL10n {
     'デバイスがオフラインです。デバイスのネットワークをご確認ください',
   );
 
+  // ── 设备状态弹框（2026-12-04，同小程序 utils/wifi-state-dialog.js）：离线「我知道了 / 重新联网」、已关机只有「我知道了」 ──
+  String get wifiStateOfflineTitle => pick('设备已离线', 'Device offline', 'デバイスがオフラインです');
+  String get wifiStateOfflineMessage => pick(
+    '当前设备已离线，请检查网络。如果设备网络环境已更换，请重新为设备配网。',
+    "The device is offline. Please check the network. If the device's network has changed, set up its network again.",
+    'デバイスがオフラインです。ネットワークをご確認ください。デバイスのネットワーク環境が変わった場合は、ネットワークを再設定してください。',
+  );
+  String get wifiStateReconnect => pick('重新联网', 'Reconnect', '再接続');
+  String get wifiStateShutdownTitle => pick('设备已关机', 'Device powered off', 'デバイスの電源がオフです');
+  String get wifiStateShutdownMessage => pick(
+    '设备已关机，请长按button3秒，开机后可继续操作。',
+    'The device is powered off. Press and hold the button for 3 seconds to turn it on, then try again.',
+    'デバイスの電源がオフです。ボタンを3秒間長押しして電源を入れてから操作してください。',
+  );
+
+  // ── 连接准备页（离线弹框「重新联网」进入，2026-12-04 同小程序 subpackages/device/wifi-reconnect） ──
+  String get wifiReconnectTitle => pick('连接准备', 'Get ready', '接続の準備');
+  String get wifiReconnectHeading => pick('让设备进入联网模式', 'Put the device in network setup mode', 'デバイスをネットワーク設定モードにします');
+  String get wifiReconnectSubheading => pick('按照以下步骤操作设备', 'Follow these steps on the device', '以下の手順でデバイスを操作してください');
+  String get wifiReconnectFigureCaption => pick('设备示意图', 'Device diagram', 'デバイスの図');
+  String get wifiReconnectLabelLed => pick('指示灯', 'Indicator', 'インジケーター');
+  String get wifiReconnectLabelButton => pick('按钮', 'Button', 'ボタン');
+  String get wifiReconnectLabelReset => pick('重置', 'Reset', 'リセット');
+  String get wifiReconnectPressTwice => pick('连按两次', 'Press twice', '2回押す');
+  String get wifiReconnectStep1Title => pick('快速连按设备按钮两次', 'Quickly press the device button twice', 'デバイスのボタンを素早く2回押す');
+  String get wifiReconnectStep1Desc => pick(
+    '2 秒内连按设备底部的 BUTTON 按钮两次',
+    'Press the BUTTON on the bottom of the device twice within 2 seconds',
+    '2秒以内にデバイス底面の BUTTON を2回押してください',
+  );
+  String get wifiReconnectStep2Title => pick(
+    '确认设备已进入联网模式',
+    'Check that the device is in network setup mode',
+    'デバイスがネットワーク設定モードになったことを確認',
+  );
+
+  /// 第 2 步说明分五段：[前文, 蓝色强调, 中间, 橙色强调, 后文]（「指示灯**蓝色缓慢闪烁**，屏幕刷新为**配网指引图**」）。
+  List<String> get wifiReconnectStep2Parts => [
+    pick('指示灯', 'The indicator ', 'インジケーターが'),
+    pick('蓝色缓慢闪烁', 'slowly blinks blue', '青色でゆっくり点滅'),
+    pick('，屏幕刷新为', ' and the screen shows the ', 'し、画面が'),
+    pick('配网指引图', 'network setup guide', 'ネットワーク設定ガイド'),
+    pick('', '', 'に切り替わります'),
+  ];
+  String get wifiReconnectHelpTitle => pick('设备没有进入联网模式？', 'Device not in network setup mode?', 'ネットワーク設定モードにならない場合');
+  List<String> get wifiReconnectHelpItems => [
+    pick('① 确认设备电量充足', '① Make sure the device has enough battery', '① バッテリー残量が十分か確認してください'),
+    pick(
+      '② 设备未开机时，先长按按钮 3 秒开机',
+      '② If the device is off, press and hold the button for 3 seconds to turn it on',
+      '② 電源が入っていない場合は、ボタンを3秒間長押しして電源を入れてください',
+    ),
+    pick('③ 再次快速连按设备按钮两次', '③ Quickly press the device button twice again', '③ もう一度ボタンを素早く2回押してください'),
+  ];
+  String get wifiReconnectNext => pick('下一步', 'Next', '次へ');
+
   // ── WiFi 设备详情 ──
   String get wifiDetailTitle => pick('设备详情', 'Device details', 'デバイス詳細');
   String get wifiRowBattery => pick('电量', 'Battery', 'バッテリー');

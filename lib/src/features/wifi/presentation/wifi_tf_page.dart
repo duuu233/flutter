@@ -95,8 +95,8 @@ class _WifiTfPageState extends State<WifiTfPage> {
       return;
     }
     if (!status.online) {
-      final tip = wifiBlockedTip(l10n, status.status);
-      AppToast.warn(context, tip.isNotEmpty ? tip : l10n.wifiNotOnlineTip);
+      // 2026-12-04：明确离线 / 已关机弹对应的框（离线可重新联网），其余照旧提示（查不到给「设备不在线」）
+      notifyWifiBlocked(context, status.status, fallbackTip: l10n.wifiNotOnlineTip);
       return;
     }
     final tf = wifiTfState(l10n, status.shadow);

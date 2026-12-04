@@ -171,7 +171,10 @@ class _WifiSlideshowPageState extends State<WifiSlideshowPage> {
     if (!mounted) return;
     if (blocked.isNotEmpty) {
       setState(() => _saving = false);
-      AppToast.warn(context, blocked);
+      // 2026-12-04：明确离线 / 已关机弹对应的框（离线可重新联网），其余照旧提示
+      if (!offerWifiStateDialog(context, blocked)) {
+        AppToast.warn(context, blocked);
+      }
       return;
     }
     try {
@@ -182,7 +185,9 @@ class _WifiSlideshowPageState extends State<WifiSlideshowPage> {
       final tip = special.isNotEmpty ? special : await _errorTip(l10n, error, l10n.wifiSaveFailed);
       if (mounted) {
         setState(() => _saving = false);
-        AppToast.warn(context, tip);
+        if (!offerWifiStateDialog(context, tip)) {
+          AppToast.warn(context, tip);
+        }
       }
       return;
     }
@@ -223,7 +228,9 @@ class _WifiSlideshowPageState extends State<WifiSlideshowPage> {
       final tip = await _errorTip(l10n, error, l10n.wifiSlideStopFailed);
       if (mounted) {
         setState(() => _stopping = false);
-        AppToast.warn(context, tip);
+        if (!offerWifiStateDialog(context, tip)) {
+          AppToast.warn(context, tip);
+        }
       }
       return;
     }

@@ -15,7 +15,9 @@ void main() {
     expect(fn.contains('if (known == WifiOnlineStatus.online && !fresh) {'), isTrue, reason: '已知在线直接放行');
     expect(fn.contains('IotApi.getDeviceOnline(device.serialNumber)'), isTrue, reason: '其余现查');
     expect(fn.contains('if (state == WifiOnlineStatus.online) {\n    return true;'), isTrue, reason: '只放行在线');
-    expect(fn.contains('tip.isNotEmpty ? tip : l10n.wifiNotOnlineTip'), isTrue, reason: '查不到提示设备不在线');
+    // 2026-12-04 有意改口径（同小程序）：明确离线 / 已关机改弹框，提示统一交给 notifyWifiBlocked，「查不到提示设备不在线」挪到它的 fallbackTip
+    expect(fn.contains('notifyWifiBlocked(context, known);'), isTrue, reason: '已知不可操作：离线 / 关机弹框，其余 toast');
+    expect(fn.contains('notifyWifiBlocked(context, state, fallbackTip: l10n.wifiNotOnlineTip)'), isTrue, reason: '查不到提示设备不在线');
   });
 
   test('接入位置', () {
