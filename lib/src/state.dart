@@ -168,6 +168,7 @@ class DeviceItem {
     required this.playbackMode,
     required this.carouselIntervalSeconds,
     required this.carouselEnabled,
+    this.serverCarouselSeconds = 0,
     this.screenWidth = 0,
     this.screenHeight = 0,
     this.productId = 0,
@@ -221,6 +222,12 @@ class DeviceItem {
   FramePlaybackMode playbackMode;
   int carouselIntervalSeconds;
   bool carouselEnabled;
+
+  /// 后端设备详情 `carouselInterval`（单位**分钟**，2026-08-03 起）换算成的秒；0 = 后端没下发或为 0。
+  /// 单独存一份，不与 [carouselIntervalSeconds] 混用：后者连接后会被真机 0x01 读回值覆盖。
+  /// 蓝牙版下发轮播（[PhotoFrameState.setDeviceCarousel]）以它为准，为 0 才用真机读回值 / 默认值
+  ///（同小程序 `api.resolveCarouselIntervalSeconds`，2026-12-07 补齐）。
+  int serverCarouselSeconds;
 
   // ── 屏幕物理像素（后端记录 `width`/`height` 原样保留，0=未下发）─────────────
   /// 投屏出图尺寸等按它取（详情页「屏幕尺寸」2026-10-23 起改读 [sizeModel]，不再用它）。
@@ -1137,6 +1144,11 @@ class PhotoFrameState extends ChangeNotifier {
             FrameProtocolConfig.defaultCarouselIntervalSeconds &&
         old.carouselIntervalSeconds > 0) {
       fresh.carouselIntervalSeconds = old.carouselIntervalSeconds;
+    }
+    // 后端轮播间隔只有详情接口下发（列表不带，fresh 一律是 0）：沿用上次详情拿到的值，
+    // 进设备详情页会再拉一次详情刷新它（2026-12-07）。
+    if (fresh.serverCarouselSeconds <= 0 && old.serverCarouselSeconds > 0) {
+      fresh.serverCarouselSeconds = old.serverCarouselSeconds;
     }
   }
 
@@ -2621,6 +2633,11 @@ class PhotoFrameState extends ChangeNotifier {
         if (row.containsKey('versionType')) {
           device.versionType = detail.versionType;
         }
+        // 后端轮播间隔（分钟 → 秒，2026-12-07）：详情带了这个键才覆盖（含 0 = 后台没配）；
+        // 只写 serverCarouselSeconds，不动真机读回的 carouselIntervalSeconds。蓝牙版下发轮播以它为准。
+        if (row.containsKey('carouselInterval')) {
+          device.serverCarouselSeconds = detail.serverCarouselSeconds;
+        }
         notifyListeners();
         return device;
       }
@@ -3055,6 +3072,18 @@ class PhotoFrameState extends ChangeNotifier {
     notifyListeners();
   }
 
+  /// 蓝牙版下发轮播用的间隔（秒），同小程序 `api.resolveCarouselIntervalSeconds(device, device.intervalSeconds)`：
+  /// 后端 `carouselInterval`（[DeviceItem.serverCarouselSeconds]）优先；后端没配才用真机 0x01 读回值，
+  /// 再没有用默认 2 小时。只改模式（开关 / 顺序随机）时也按这个下发，连接后读回的旧间隔不会盖过后端配置（2026-12-07）。
+  static int carouselIntervalForWrite(DeviceItem device) {
+    if (device.serverCarouselSeconds > 0) {
+      return device.serverCarouselSeconds;
+    }
+    return device.carouselIntervalSeconds > 0
+        ? device.carouselIntervalSeconds
+        : FrameProtocolConfig.defaultCarouselIntervalSeconds;
+  }
+
   /// 设置设备轮播（对齐小程序 `slideshow.js applyPlayback`）：操作前确保目标设备已连接，再走 BLE
   /// `setPlayback` 下发播放模式(顺序 order / 随机 random / 关闭 manual) + 间隔秒，成功后更新本地。
   /// 未连接或活动会话属于其他设备时自动扫连目标设备；蓝牙失败统一返回连接错误并由页面还原开关。
@@ -3081,9 +3110,11 @@ class PhotoFrameState extends ChangeNotifier {
     final modeStr = targetMode == FramePlaybackMode.random
         ? 'random'
         : (targetMode == FramePlaybackMode.manual ? 'manual' : 'order');
-    final intervalSeconds = device.carouselIntervalSeconds > 0
-        ? device.carouselIntervalSeconds
-        : FrameProtocolConfig.defaultCarouselIntervalSeconds;
+    final intervalSeconds = carouselIntervalForWrite(device);
+    debugPrint(
+      '[蓝牙轮播] 下发 mode=$modeStr interval=${intervalSeconds}s '
+      '（后端 ${device.serverCarouselSeconds}s / 真机读回 ${device.carouselIntervalSeconds}s）',
+    );
     try {
       await client.setPlayback(modeStr, intervalSeconds);
       device.playbackMode = targetMode;
@@ -3616,7 +3647,7 @@ class PhotoFrameState extends ChangeNotifier {
   /// 字段名以后端 swagger 为准。
   /// 列表 `ClientUserProductApiOut`：`userProductId` / `productName` / `productImg` /
   /// `deviceId`(硬件序列号) / `width` / `height` / `shapeType`。
-  /// 详情 `ClientUserProductDetailApiOut` 另有：`carouselInterval`(轮播间隔，单位**小时**) /
+  /// 详情 `ClientUserProductDetailApiOut` 另有：`carouselInterval`(轮播间隔，单位**分钟**，2026-08-03 起；原为小时) /
   /// `isUpdate` / `newVersionNo` / `downloadPath` / `compulsory` / `isClearImg` / `productId`。
   /// 注意：两个接口都**不下发**固件版本号与固件包大小（`productVersionNo`/`firmwareSize` 不存在），
   /// 固件版本只能连接后由 BLE 0x01 读取。
@@ -3634,8 +3665,9 @@ class PhotoFrameState extends ChangeNotifier {
       <Object?>[data['compulsory'], data['updateType'], data['upgradeType'], data['forceType']]
           .firstWhere((v) => v != null && '$v'.trim().isNotEmpty, orElse: () => null),
     );
-    // 轮播间隔：后端单位是小时，本地统一存秒。未下发（列表接口）时用默认值。
-    final carouselHours = _asInt(data['carouselInterval']);
+    // 轮播间隔：后端 carouselInterval 单位 2026-08-03 起是**分钟**，本地统一存秒（见 [carouselSecondsFromMinutes]）。
+    // 2026-12-07 前这里一直按小时 ×3600，是漏改。未下发（列表接口）时为 0，间隔用默认值。
+    final serverCarouselSeconds = carouselSecondsFromMinutes(data['carouselInterval']);
     return DeviceItem(
       id: id,
       name: name,
@@ -3674,9 +3706,10 @@ class PhotoFrameState extends ChangeNotifier {
       imageMask: 0,
       currentImageIndex: -1,
       playbackMode: FramePlaybackMode.sequence,
-      carouselIntervalSeconds: carouselHours > 0
-          ? carouselHours * 3600
+      carouselIntervalSeconds: serverCarouselSeconds > 0
+          ? serverCarouselSeconds
           : FrameProtocolConfig.defaultCarouselIntervalSeconds,
+      serverCarouselSeconds: serverCarouselSeconds,
       carouselEnabled: false,
       isUpdate: isUpdate,
       newVersionNo: newVersionNo,
@@ -3709,6 +3742,24 @@ class PhotoFrameState extends ChangeNotifier {
     if (value is num) return value.toInt();
     if (value is String) return int.tryParse(value.trim()) ?? 0;
     return 0;
+  }
+
+  /// 宽松小数解析：兼容 num / 数字字符串（含小数），非法或非有限值回落 0。
+  /// 带小数的接口字段（如 `carouselInterval` 分钟）不能走 [_asInt]。
+  static double _asDouble(dynamic value) {
+    final parsed = value is num ? value.toDouble() : (value is String ? double.tryParse(value.trim()) : null);
+    return parsed != null && parsed.isFinite ? parsed : 0;
+  }
+
+  /// 后端 `carouselInterval`（分钟，可能带小数、可能是字符串）→ 秒：×60 四舍五入、最小 1 秒；
+  /// 0 / 没下发 / 非法返回 0（同小程序 `resolveCarouselIntervalSeconds` 的分钟换算，2026-12-07）。
+  static int carouselSecondsFromMinutes(dynamic raw) {
+    final minutes = _asDouble(raw);
+    if (minutes <= 0) {
+      return 0;
+    }
+    final seconds = (minutes * 60).round();
+    return seconds < 1 ? 1 : seconds;
   }
 
   /// 占位色板：后端不下发色块时按序号取色，保证列表视觉稳定。

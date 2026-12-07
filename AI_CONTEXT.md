@@ -672,6 +672,16 @@ Logout / successful account deletion / session expiry
     agreement version plus raw login user ID. A missing cache blocks requests, account switching
     never inherits another user's choice, and logout/deletion/session expiry remove the current
     user's key before identity is cleared.
+19. **BLE carousel interval: backend minutes win, seconds everywhere.** (2026-12-07, catching up with
+    the mini program's 2026-08-03 change that never landed here) `getUserProductDetail`'s
+    `carouselInterval` is in **minutes** (may be fractional or a string);
+    `PhotoFrameState.carouselSecondsFromMinutes` converts it to seconds (×60, rounded, min 1; 0 when
+    missing). It is stored separately in `DeviceItem.serverCarouselSeconds` (detail merge only when the
+    key is present; list refreshes keep the previous value) because `carouselIntervalSeconds` is
+    overwritten by the 0x01 read-back after connecting. `setDeviceCarousel` sends
+    `carouselIntervalForWrite`: backend value first, then the read-back, then the 2 h default — same
+    as the mini program's `resolveCarouselIntervalSeconds`. `CarouselSettingsPage` silently refetches
+    the detail on entry. See `docs/history/2026-12/2026-12-07-ble-carousel-interval-minutes.md`.
 
 ## Development Rules
 

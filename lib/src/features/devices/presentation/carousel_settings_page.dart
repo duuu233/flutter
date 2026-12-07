@@ -1,3 +1,5 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 
 import 'package:BoltStar/src/shared/widgets/app_widgets.dart';
@@ -12,6 +14,8 @@ import '../../../state.dart';
 /// 对照微信小程序 `photo-album/subpackages/device/slideshow`：切换开关/方式时先确保目标设备已连接，
 /// 断线则自动扫连，再走真实 BLE `setPlayback`（见 [PhotoFrameState.setDeviceCarousel]）；
 /// 未开启轮播时「轮播方式」置灰不可选（对齐小程序 `is-disabled`）。
+/// 下发的间隔以后端 `carouselInterval`（分钟）为准，后端没配才用真机读回值（[PhotoFrameState.carouselIntervalForWrite]）；
+/// 进页静默再拉一次设备详情刷新它（同小程序 `loadDevice → getDeviceDetail`，2026-12-07）。
 class CarouselSettingsPage extends StatefulWidget {
   const CarouselSettingsPage({
     super.key,
@@ -50,6 +54,9 @@ class _CarouselSettingsPageState extends State<CarouselSettingsPage> {
     _mode = device.playbackMode == FramePlaybackMode.manual
         ? FramePlaybackMode.sequence
         : device.playbackMode;
+    // 后端轮播间隔只在设备详情里：详情页进页拉过，但它排在 BLE 读信息之后，点得快可能还没回来；
+    // 这里静默再拉一次（失败不提示，下发时按真机读回值兜底）。
+    unawaited(widget.state.fetchDeviceFirmwareInfo(widget.deviceId));
   }
 
   Future<void> _apply({
