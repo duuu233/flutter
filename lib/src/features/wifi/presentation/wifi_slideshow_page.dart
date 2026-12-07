@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 
 import '../../../device/serial_match.dart';
+import '../../../network/boltfox_api.dart';
 import '../../../network/iot/iot_api.dart';
 import '../../../network/iot/iot_client.dart';
 import '../../../shared/l10n/app_l10n.dart';
@@ -23,7 +24,7 @@ import 'wifi_slideshow_sheets.dart';
 ///     weekday / weekend / anniversaries 高级卡片；
 ///   · 状态卡：轮播状态、「设置时间：yyyy-MM-dd HH:mm」、「下次刷新：MM-dd HH:mm · 卡片类型」、轮播方式（间隔 / 固定，切换不清空另一方，
 ///     简单模式与高级卡片共用）、时区（默认服务端回传值，没有按手机时区推断，见 [WifiTimeZones.detect]；弹层可搜索，按语种显示「国家 / 城市」）；
-///   · 简单模式卡片（20261105-1）：启用开关（默认启用，关闭不提交基础字段），间隔（开始 / 结束，结束可选 24:00；间隔 10 分钟起）/
+///   · 简单模式卡片（20261105-1）：启用开关（默认启用，关闭不提交基础字段），间隔（开始 / 结束，结束可选 24:00；间隔 1 小时起，2026-12-07）/
 ///     固定（每 N 天 1~30 + 时间点；存量 > 30 提示调整）、轮播照片（弹层选）、顺序 / 随机；「轮播后休眠」已去掉（idle 废弃）；
 ///     工作日 / 周末启用时出三档提示（纯文字）；
 ///   · 高级设置：同页展开 / 收起，进页一律收起、不持久化；工作日 / 周末（启用开关）、纪念日（可多条、只选月日、2 月最多 28 日、
@@ -36,6 +37,9 @@ import 'wifi_slideshow_sheets.dart';
 ///     要求设备在线（4041 时补查是休眠 / 关机 / 离线给对应提示）；下发后设备会立刻自动刷屏，**不再额外投第一张**；
 ///     保存成功后重新拉一次配置（时区、下次刷新、卡片以服务端为准）；未保存的编辑只在本页有效；
 ///   · 正在轮播时可「暂停轮播」（POST /api/device/strategy/stop）。
+/// 2026-12-07（同步小程序）：进页另查设备详情 getUserProductDetail（设备列表不带 carouselInterval，本地设备缓存拿不到），
+///   carouselInterval（分钟）不为 0 时简单模式与高级卡片都隐藏开始 / 结束时间与间隔选择，保存时间隔用它、起止 00:00~24:00；
+///   为 0 / 没下发 / 详情没查到照旧可选。
 /// 换算、校验、卡片与选图顺序见 [WifiStrategy]。
 class WifiSlideshowPage extends StatefulWidget {
   const WifiSlideshowPage({super.key, required this.state, required this.deviceId});
@@ -70,6 +74,11 @@ class _WifiSlideshowPageState extends State<WifiSlideshowPage> {
   bool _saving = false;
   bool _stopping = false;
 
+  /// 设备详情接口配置的轮播间隔（分钟）：> 0 时隐藏开始 / 结束时间与间隔选择，保存直接用它（2026-12-07）。
+  num _presetInterval = 0;
+
+  bool get _hasPresetInterval => _presetInterval > 0;
+
   DeviceItem get _device => widget.state.deviceById(widget.deviceId);
 
   String get _deviceNo => IotApi.plainDeviceNo(_device.serialNumber);
@@ -84,7 +93,7 @@ class _WifiSlideshowPageState extends State<WifiSlideshowPage> {
     WidgetsBinding.instance.addPostFrameCallback((_) => _load());
   }
 
-  /// 轮播配置 + 相册照片（两者并发），各自失败分别兜底。
+  /// 轮播配置 + 相册照片 + 设备详情（三者并发），各自失败分别兜底（详情查不到按没配置轮播间隔处理）。
   Future<void> _load() async {
     setState(() {
       _loading = true;
@@ -105,10 +114,23 @@ class _WifiSlideshowPageState extends State<WifiSlideshowPage> {
             debugPrint('[轮播选图] 拉我的相册失败 $error');
             return null;
           }),
+      BoltFoxApi.getUserProductDetail(userProductId: widget.deviceId).catchError((Object error) {
+        debugPrint('[WiFi轮播] 查询设备详情失败 $error');
+        return null;
+      }),
     ]);
     if (!mounted) return;
     final config = results[0] as Map<String, dynamic>?;
     final records = results[1] as List<CastRecord>?;
+    final detail = results[2];
+    final preset = WifiStrategy.presetIntervalMinutes(
+      detail is Map ? detail.map((k, v) => MapEntry(k.toString(), v)) : null,
+    );
+    debugPrint(
+      '[WiFi轮播] 设备详情轮播间隔 carouselInterval=${detail is Map ? detail['carouselInterval'] : '(详情没查到)'} '
+      '${preset > 0 ? '→ 隐藏时间与间隔选择，直接用它' : '→ 为 0，用户自选'}',
+    );
+    _presetInterval = preset;
     // 只有带 imgBle 的记录能进轮播（设备拉的就是它）；同一个 imgBle 只留第一条
     final tiles = <WifiSlideTile>[];
     for (final record in records ?? const <CastRecord>[]) {
@@ -158,7 +180,15 @@ class _WifiSlideshowPageState extends State<WifiSlideshowPage> {
       AppToast.warn(context, l10n.wifiSlideNeedAnyConfig);
       return;
     }
-    final built = WifiStrategy.buildPayload(l10n, _deviceNo, _form, _selected, _albumUrls, _advanced);
+    final built = WifiStrategy.buildPayload(
+      l10n,
+      _deviceNo,
+      _form,
+      _selected,
+      _albumUrls,
+      _advanced,
+      presetMinutes: _presetInterval,
+    );
     final payload = built.payload;
     if (payload == null) {
       AppToast.warn(context, built.error);
@@ -554,30 +584,33 @@ class _WifiSlideshowPageState extends State<WifiSlideshowPage> {
               Text(baseHint, style: _subStyle.copyWith(color: const Color(0xFFFF6A20))),
             ],
             if (interval) ...[
-              WifiFormRow(
-                label: l10n.wifiSlideBegin,
-                value: _form.beginTime,
-                onTap: () async {
-                  final value = await pickWifiTime(context, _form.beginTime);
-                  if (value != null && mounted) setState(() => _form = _form.copyWith(beginTime: value));
-                },
-              ),
-              WifiFormRow(
-                label: l10n.wifiSlideEnd,
-                value: _form.endTime,
-                onTap: () async {
-                  final value = await _pickEndTime(_form.endTime);
-                  if (value != null && mounted) setState(() => _form = _form.copyWith(endTime: value));
-                },
-              ),
-              WifiFormRow(
-                label: l10n.wifiSlideEvery,
-                value: l10n.wifiSlideEveryValue(WifiStrategy.intervalLabel(l10n, _form.intervalMinutes)),
-                onTap: () async {
-                  final value = await _pickInterval(l10n, _form.intervalMinutes);
-                  if (value != null && mounted) setState(() => _form = _form.copyWith(intervalMinutes: value));
-                },
-              ),
+              // 设备详情配置了轮播间隔时不显示，保存直接用接口配置、起止 00:00~24:00（2026-12-07）
+              if (!_hasPresetInterval) ...[
+                WifiFormRow(
+                  label: l10n.wifiSlideBegin,
+                  value: _form.beginTime,
+                  onTap: () async {
+                    final value = await pickWifiTime(context, _form.beginTime);
+                    if (value != null && mounted) setState(() => _form = _form.copyWith(beginTime: value));
+                  },
+                ),
+                WifiFormRow(
+                  label: l10n.wifiSlideEnd,
+                  value: _form.endTime,
+                  onTap: () async {
+                    final value = await _pickEndTime(_form.endTime);
+                    if (value != null && mounted) setState(() => _form = _form.copyWith(endTime: value));
+                  },
+                ),
+                WifiFormRow(
+                  label: l10n.wifiSlideEvery,
+                  value: l10n.wifiSlideEveryValue(WifiStrategy.intervalLabel(l10n, _form.intervalMinutes)),
+                  onTap: () async {
+                    final value = await _pickInterval(l10n, _form.intervalMinutes);
+                    if (value != null && mounted) setState(() => _form = _form.copyWith(intervalMinutes: value));
+                  },
+                ),
+              ],
             ] else ...[
               // 每 N 天 1~30（20261105-1 第 6 条）；存量 > 30 原值显示并提示调整
               WifiFormRow(
@@ -623,36 +656,39 @@ class _WifiSlideshowPageState extends State<WifiSlideshowPage> {
   }
 
   /// 高级卡片的时间 / 照片 / 顺序：时间参数跟随上面的轮播方式（间隔 / 固定），两组都保留。
+  /// 设备详情配置了轮播间隔时间隔模式不显示开始 / 结束时间与间隔选择，保存直接用接口配置（2026-12-07）。
   Widget _cardBody(AppL10n l10n, _CardRef ref, WifiStrategyCard card) {
     final interval = _form.updateType == WifiStrategy.updateInterval;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         if (interval) ...[
-          WifiFormRow(
-            label: l10n.wifiSlideBegin,
-            value: card.beginTime,
-            onTap: () async {
-              final value = await pickWifiTime(context, card.beginTime);
-              if (value != null && mounted) _patchCard(ref, (c) => c.copyWith(beginTime: value));
-            },
-          ),
-          WifiFormRow(
-            label: l10n.wifiSlideEnd,
-            value: card.endTime,
-            onTap: () async {
-              final value = await _pickEndTime(card.endTime);
-              if (value != null && mounted) _patchCard(ref, (c) => c.copyWith(endTime: value));
-            },
-          ),
-          WifiFormRow(
-            label: l10n.wifiSlideEvery,
-            value: l10n.wifiSlideEveryValue(WifiStrategy.intervalLabel(l10n, card.intervalMinutes)),
-            onTap: () async {
-              final value = await _pickInterval(l10n, card.intervalMinutes);
-              if (value != null && mounted) _patchCard(ref, (c) => c.copyWith(intervalMinutes: value));
-            },
-          ),
+          if (!_hasPresetInterval) ...[
+            WifiFormRow(
+              label: l10n.wifiSlideBegin,
+              value: card.beginTime,
+              onTap: () async {
+                final value = await pickWifiTime(context, card.beginTime);
+                if (value != null && mounted) _patchCard(ref, (c) => c.copyWith(beginTime: value));
+              },
+            ),
+            WifiFormRow(
+              label: l10n.wifiSlideEnd,
+              value: card.endTime,
+              onTap: () async {
+                final value = await _pickEndTime(card.endTime);
+                if (value != null && mounted) _patchCard(ref, (c) => c.copyWith(endTime: value));
+              },
+            ),
+            WifiFormRow(
+              label: l10n.wifiSlideEvery,
+              value: l10n.wifiSlideEveryValue(WifiStrategy.intervalLabel(l10n, card.intervalMinutes)),
+              onTap: () async {
+                final value = await _pickInterval(l10n, card.intervalMinutes);
+                if (value != null && mounted) _patchCard(ref, (c) => c.copyWith(intervalMinutes: value));
+              },
+            ),
+          ],
         ] else
           _timesRow(l10n, card.updateTimeList, (next) => _patchCard(ref, (c) => c.copyWith(updateTimeList: next))),
         _photosRow(

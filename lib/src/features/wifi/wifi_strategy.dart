@@ -159,7 +159,8 @@ class WifiAdvanced {
 ///
 /// 2026-11-05 起按对接文档 20261105（轮播服务端化）：服务端按配置定时推图，设备不再自己按 strategy 拉图。
 ///   · 时区 timeZone 必传（IANA 名，间隔 / 固定共用，见 [WifiTimeZones]）；
-///   · 间隔 timingTime 600~86400 秒，档位 10 分钟起（去掉 1 / 5 分钟）；beginTime / endTime 默认 00:00~24:00，endTime 允许 24:00，
+///   · 间隔 timingTime 600~86400 秒，档位 10 分钟起（去掉 1 / 5 分钟；2026-12-07 起页面改为 1 小时起，见下文）；
+///     beginTime / endTime 默认 00:00~24:00，endTime 允许 24:00，
 ///     beginTime > endTime 视为跨天；
 ///   · 固定 updateDays + updateTimeList HH:mm[]（至少 1 个）；mode 1 顺序 / 2 随机；
 ///   · idle 已废弃（不再传，页面去掉「轮播后休眠」）；
@@ -182,19 +183,27 @@ class WifiAdvanced {
 ///   · 简单模式按相册顺序全选时不带 imgUrls（= 全部相册，之后新上传的也进轮播）；卡片的图片组一律按所选明确提交；
 ///   · 回显 imgUrls：null = 简单模式保存过时是「全部相册」（全选；相册超过 100 张只选前 100 张），没配置过 / 简单模式没保存时
 ///     默认不选（2026-11-06）；[] = 选过但照片都删了（提示重新选择）。
+///
+/// 2026-12-07（同步小程序，只涉及 WiFi 版）：
+///   · 页面可选的间隔最低 1 小时（档位 1 / 2 / 3 / 6 / 12 / 24 小时，原 10 / 15 / 30 分钟去掉）；存量不足 1 小时的回显落到 1 小时；
+///   · 设备详情接口（getUserProductDetail）的 carouselInterval（分钟，后台产品配置）不为 0 时，页面隐藏开始 / 结束时间与间隔选择，
+///     间隔一律用它（timingTime = carouselInterval × 60），起止固定 00:00~24:00，简单模式与高级卡片同样处理；
+///     这个值由后台配置，不受上面 1 小时的限制，原样提交、范围交给服务端裁决。为 0 / 没下发时照旧让用户选。
 abstract final class WifiStrategy {
   static const int updateInterval = 2;
   static const int updateFixed = 1;
   static const int maxImgUrls = 100;
   static const int maxUpdateDays = 30;
   static const int maxTimePoints = 24;
-  static const int minTimingSeconds = 600;
+
+  /// 页面可选间隔的范围（服务端本身接受 600~86400 秒；2026-12-07 起页面最低 1 小时）。
+  static const int minTimingSeconds = 3600;
   static const int maxTimingSeconds = 86400;
   static const String dayStart = '00:00';
   static const String dayEnd = '24:00';
 
-  /// 间隔可选档位（分钟），对接文档 5.1 建议候选：10 分钟起，最大 24 小时。
-  static const List<int> intervalOptions = [10, 15, 30, 60, 120, 180, 360, 720, 1440];
+  /// 间隔可选档位（分钟）：1 小时起（2026-12-07，原 10 分钟起），最大 24 小时。
+  static const List<int> intervalOptions = [60, 120, 180, 360, 720, 1440];
   static const WifiStrategyForm defaultForm = WifiStrategyForm();
 
   /// 2 月最多 28 日（服务端拒绝 02-29）。
@@ -221,7 +230,7 @@ abstract final class WifiStrategy {
 
   static List<String> _times(Object? raw) => normalizeTimes(raw is List ? raw : null);
 
-  /// 最接近的间隔档位下标（回显用：服务端可能存了不在档位里的分钟数，低于 10 分钟的落到 10 分钟）。
+  /// 最接近的间隔档位下标（回显用：服务端可能存了不在档位里的分钟数，低于 1 小时的落到 1 小时）。
   static int intervalIndexOf(num? minutes) {
     final value = minutes ?? 0;
     if (value <= 0) {
@@ -238,6 +247,13 @@ abstract final class WifiStrategy {
 
   static String intervalLabel(AppL10n l10n, int minutes) =>
       minutes >= 60 && minutes % 60 == 0 ? l10n.wifiHours(minutes ~/ 60) : l10n.wifiMinutes(minutes);
+
+  /// 设备详情接口（getUserProductDetail）配置的轮播间隔 carouselInterval（分钟）：大于 0 返回分钟数，
+  /// 0 / 没下发 / 非法 / 详情没查到返回 0（页面照旧让用户选）。同小程序 presetIntervalMinutes。
+  static num presetIntervalMinutes(Map<String, dynamic>? detail) {
+    final minutes = num.tryParse('${detail?['carouselInterval'] ?? ''}'.trim()) ?? 0;
+    return minutes.isFinite && minutes > 0 ? minutes : 0;
+  }
 
   /// 回显的间隔分钟：intervalMinutes 优先，没有就按 timingTime 秒换算；再落到最近档位。
   static int _minutesOf(Map<String, dynamic> raw) {
@@ -526,12 +542,17 @@ abstract final class WifiStrategy {
   // ── 保存 ──
 
   /// 间隔参数：合法返回 value，否则 error。
+  /// [presetMinutes] > 0（设备详情接口配置了 carouselInterval）时不看表单：起止固定 00:00~24:00，间隔原样用它。
   static ({Map<String, Object?>? value, String error}) _intervalGroup(
     AppL10n l10n,
     String beginTime,
     String endTime,
-    int intervalMinutes,
-  ) {
+    int intervalMinutes, {
+    num presetMinutes = 0,
+  }) {
+    if (presetMinutes > 0) {
+      return (value: {'beginTime': dayStart, 'endTime': dayEnd, 'timingTime': (presetMinutes * 60).round()}, error: '');
+    }
     if (!isTime(beginTime) || !isEndTime(endTime)) {
       return (value: null, error: l10n.wifiSlideNeedTimes);
     }
@@ -562,8 +583,9 @@ abstract final class WifiStrategy {
     required String endTime,
     required int intervalMinutes,
     required List<String> updateTimeList,
+    num presetMinutes = 0,
   }) {
-    final interval = _intervalGroup(l10n, beginTime, endTime, intervalMinutes);
+    final interval = _intervalGroup(l10n, beginTime, endTime, intervalMinutes, presetMinutes: presetMinutes);
     final fixed = _fixedGroup(l10n, updateTimeList);
     final current = updateType == updateFixed ? fixed : interval;
     if (current.value == null) {
@@ -582,8 +604,13 @@ abstract final class WifiStrategy {
     return '';
   }
 
-  /// 卡片 → 接口对象。返回 value（未配置的工作日 / 周末为 null）或 error。
-  static ({Map<String, Object?>? value, String error}) cardPayload(AppL10n l10n, WifiStrategyCard card, int updateType) {
+  /// 卡片 → 接口对象。返回 value（未配置的工作日 / 周末为 null）或 error。[presetMinutes] 同 [_intervalGroup]。
+  static ({Map<String, Object?>? value, String error}) cardPayload(
+    AppL10n l10n,
+    WifiStrategyCard card,
+    int updateType, {
+    num presetMinutes = 0,
+  }) {
     final name = cardTitle(l10n, card);
     final urls = card.selected.where((url) => url.isNotEmpty).toList();
     final mode = card.mode == 2 ? 2 : 1;
@@ -592,7 +619,7 @@ abstract final class WifiStrategy {
       if (urls.isEmpty || urls.length > maxImgUrls) {
         return (value: null, error: '');
       }
-      final interval = _intervalGroup(l10n, card.beginTime, card.endTime, card.intervalMinutes);
+      final interval = _intervalGroup(l10n, card.beginTime, card.endTime, card.intervalMinutes, presetMinutes: presetMinutes);
       final fixed = _fixedGroup(l10n, card.updateTimeList);
       return (value: {'enabled': false, 'mode': mode, ...?interval.value, ...?fixed.value, 'imgUrls': urls}, error: '');
     }
@@ -606,6 +633,7 @@ abstract final class WifiStrategy {
       endTime: card.endTime,
       intervalMinutes: card.intervalMinutes,
       updateTimeList: card.updateTimeList,
+      presetMinutes: presetMinutes,
     );
     if (groups.value == null) {
       return (value: null, error: l10n.wifiSlideCardError(name, groups.error));
@@ -624,14 +652,16 @@ abstract final class WifiStrategy {
   /// 表单 + 已选 + 高级卡片 → POST /api/device/strategy 的 body。返回 payload 或 error（给用户看的文案）。
   /// [albumUrls] 传相册里可选的全部照片（网格顺序），用来判断「全部相册」。
   /// 简单模式关闭时基础字段、基础 mode / imgUrls 一律不带，此时至少要启用一张高级卡片。
+  /// [presetMinutes]：设备详情接口的轮播间隔（[presetIntervalMinutes]），> 0 时简单模式与各卡片的间隔参数都用它、起止 00:00~24:00。
   static ({Map<String, Object?>? payload, String error}) buildPayload(
     AppL10n l10n,
     String deviceNo,
     WifiStrategyForm form,
     List<String> selected,
     List<String> albumUrls,
-    WifiAdvanced advanced,
-  ) {
+    WifiAdvanced advanced, {
+    num presetMinutes = 0,
+  }) {
     final updateType = form.updateType == updateFixed ? updateFixed : updateInterval;
     if (!WifiTimeZones.isIana(form.timeZone)) {
       return (payload: null, error: l10n.wifiSlideNeedTimeZone);
@@ -652,6 +682,7 @@ abstract final class WifiStrategy {
         endTime: form.endTime,
         intervalMinutes: form.intervalMinutes,
         updateTimeList: form.updateTimeList,
+        presetMinutes: presetMinutes,
       );
       if (groups.value == null) {
         return (payload: null, error: groups.error);
@@ -675,11 +706,11 @@ abstract final class WifiStrategy {
         payload['imgUrls'] = urls;
       }
     }
-    final weekday = cardPayload(l10n, advanced.weekday, updateType);
+    final weekday = cardPayload(l10n, advanced.weekday, updateType, presetMinutes: presetMinutes);
     if (weekday.error.isNotEmpty) {
       return (payload: null, error: weekday.error);
     }
-    final weekend = cardPayload(l10n, advanced.weekend, updateType);
+    final weekend = cardPayload(l10n, advanced.weekend, updateType, presetMinutes: presetMinutes);
     if (weekend.error.isNotEmpty) {
       return (payload: null, error: weekend.error);
     }
@@ -689,7 +720,7 @@ abstract final class WifiStrategy {
       if (!seen.add(card.monthDay)) {
         return (payload: null, error: l10n.wifiSlideAnnivDuplicate(monthDayLabel(l10n, card.monthDay)));
       }
-      final built = cardPayload(l10n, card, updateType);
+      final built = cardPayload(l10n, card, updateType, presetMinutes: presetMinutes);
       final value = built.value;
       if (built.error.isNotEmpty || value == null) {
         return (payload: null, error: built.error);

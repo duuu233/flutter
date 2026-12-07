@@ -42,9 +42,13 @@ void main() {
       expect(WifiStrategy.selectionFromStrategy(l10n, cardsOnly, album).selected, isEmpty, reason: '只配过高级卡片：默认不选');
     });
 
-    test('间隔低于 10 分钟落到 10 分钟档；每 N 天存量 > 30 原值回显并提示', () {
+    // 2026-12-07：最小档改为 1 小时（原「低于 10 分钟落到 10 分钟」），5 / 30 分钟都落到 60
+    test('间隔低于 1 小时落到 1 小时档；每 N 天存量 > 30 原值回显并提示', () {
       final form = WifiStrategy.formFromStrategy({'configured': true, 'updateType': 2, 'intervalMinutes': 5}, '');
-      expect(form.intervalMinutes, 10);
+      expect(form.intervalMinutes, 60);
+      expect(WifiStrategy.formFromStrategy({'configured': true, 'updateType': 2, 'intervalMinutes': 30}, '').intervalMinutes, 60);
+      expect(WifiStrategy.formFromStrategy({'configured': true, 'updateType': 2, 'timingTime': 7200}, '').intervalMinutes, 120);
+      expect(WifiStrategy.intervalOptions, [60, 120, 180, 360, 720, 1440]);
       final days = WifiStrategy.formFromStrategy(
         {'configured': true, 'updateType': 1, 'updateDays': 90, 'updateTimeList': ['08:00']},
         '',
@@ -74,7 +78,8 @@ void main() {
   });
 
   group('轮播保存', () {
-    const form = WifiStrategyForm(timeZone: 'Asia/Shanghai', intervalMinutes: 30, updateTimeList: ['08:00']);
+    // 2026-12-07：页面间隔最低 1 小时，原 30 分钟已不合法，改用 2 小时（timingTime 7200）
+    const form = WifiStrategyForm(timeZone: 'Asia/Shanghai', intervalMinutes: 120, updateTimeList: ['08:00']);
 
     test('时区必传；简单模式关闭且没有启用的卡片：至少配置一项', () {
       expect(
@@ -91,7 +96,7 @@ void main() {
       final built = WifiStrategy.buildPayload(l10n, 'AABB', form, album, album, WifiAdvanced.empty);
       final payload = built.payload!;
       expect(payload['timeZone'], 'Asia/Shanghai');
-      expect(payload['timingTime'], 1800);
+      expect(payload['timingTime'], 7200);
       expect(payload['beginTime'], '00:00');
       expect(payload['endTime'], '24:00');
       expect(payload['updateTimeList'], ['08:00']);
@@ -135,6 +140,71 @@ void main() {
         WifiStrategy.buildPayload(l10n, 'A', form, album, album, enabledEmpty).error,
         l10n.wifiSlideCardError(l10n.wifiSlideWeekend, l10n.wifiSlideNeedPhoto),
       );
+    });
+
+    test('2026-12-07：间隔 1 小时起，10 / 30 分钟不让存（简单模式与卡片同口径）', () {
+      expect(WifiStrategy.buildPayload(l10n, 'A', form.copyWith(intervalMinutes: 10), album, album, WifiAdvanced.empty).error,
+          l10n.wifiSlideIntervalRange);
+      expect(WifiStrategy.buildPayload(l10n, 'A', form.copyWith(intervalMinutes: 30), album, album, WifiAdvanced.empty).error,
+          l10n.wifiSlideIntervalRange);
+      expect(WifiStrategy.buildPayload(l10n, 'A', form.copyWith(intervalMinutes: 60), album, album, WifiAdvanced.empty).payload!['timingTime'],
+          3600);
+      final badCard = WifiAdvanced.empty.copyWith(
+        weekday: WifiStrategyCard.initial(WifiCardKind.weekday).copyWith(enabled: true, intervalMinutes: 30, selected: ['b1']),
+      );
+      expect(WifiStrategy.buildPayload(l10n, 'A', form, album, album, badCard).error,
+          l10n.wifiSlideCardError(l10n.wifiSlideWeekday, l10n.wifiSlideIntervalRange));
+      expect(l10n.wifiSlideIntervalRange, '轮播间隔需在 1 小时到 24 小时之间');
+    });
+  });
+
+  group('接口配置轮播间隔（2026-12-07，同小程序 presetIntervalMinutes）', () {
+    const form = WifiStrategyForm(timeZone: 'Asia/Shanghai', beginTime: '08:00', endTime: '20:00', intervalMinutes: 360, updateTimeList: ['08:00']);
+
+    test('carouselInterval 取值：大于 0 用它，0 / 空 / 非法 / 详情没查到按 0', () {
+      expect(WifiStrategy.presetIntervalMinutes({'carouselInterval': 120}), 120);
+      expect(WifiStrategy.presetIntervalMinutes({'carouselInterval': '90'}), 90);
+      for (final value in <Object?>[0, '0', null, '', 'abc', -5]) {
+        expect(WifiStrategy.presetIntervalMinutes({'carouselInterval': value}), 0, reason: 'carouselInterval=$value');
+      }
+      expect(WifiStrategy.presetIntervalMinutes(null), 0);
+    });
+
+    test('不为 0：简单模式起止 00:00~24:00、间隔取接口，表单不看、不受 1 小时下限', () {
+      final preset = WifiStrategy.buildPayload(l10n, 'A', form, album, album, WifiAdvanced.empty, presetMinutes: 120).payload!;
+      expect([preset['beginTime'], preset['endTime'], preset['timingTime']], ['00:00', '24:00', 7200]);
+      final zero = WifiStrategy.buildPayload(l10n, 'A', form, album, album, WifiAdvanced.empty).payload!;
+      expect([zero['beginTime'], zero['endTime'], zero['timingTime']], ['08:00', '20:00', 21600], reason: '为 0 / 不传照旧用表单');
+      expect(
+        WifiStrategy.buildPayload(l10n, 'A', form, album, album, WifiAdvanced.empty, presetMinutes: 30).payload!['timingTime'],
+        1800,
+        reason: '接口值原样提交',
+      );
+      final badForm = form.copyWith(beginTime: '', endTime: '08:00', intervalMinutes: 5);
+      expect(WifiStrategy.buildPayload(l10n, 'A', badForm, album, album, WifiAdvanced.empty, presetMinutes: 120).payload, isNotNull,
+          reason: '表单起止 / 间隔不合法也不拦（页面上已隐藏）');
+      final fixed = WifiStrategy.buildPayload(l10n, 'A', form.copyWith(updateType: 1), album, album, WifiAdvanced.empty, presetMinutes: 120)
+          .payload!;
+      expect([fixed['updateType'], fixed['beginTime'], fixed['endTime'], fixed['timingTime']], [1, '00:00', '24:00', 7200]);
+      expect(fixed['updateTimeList'], ['08:00']);
+    });
+
+    test('不为 0：工作日 / 周末（含停用保留参数）/ 纪念日卡片同样用接口间隔', () {
+      final advanced = WifiStrategy.advancedFromStrategy(l10n, {
+        'weekday': {'enabled': true, 'beginTime': '09:00', 'endTime': '18:00', 'timingTime': 3600, 'imgUrls': ['b1']},
+        'weekend': {'enabled': false, 'beginTime': '10:00', 'endTime': '22:00', 'timingTime': 7200, 'imgUrls': ['b2']},
+        'anniversaries': [
+          {'monthDay': '10-20', 'beginTime': '06:00', 'endTime': '23:00', 'timingTime': 3600, 'imgUrls': ['b3']},
+        ],
+      }, album);
+      final built = WifiStrategy.buildPayload(l10n, 'A', form, album, album, advanced, presetMinutes: 240).payload!;
+      for (final card in [built['weekday'], built['weekend'], (built['anniversaries']! as List).single]) {
+        final c = card! as Map;
+        expect([c['beginTime'], c['endTime'], c['timingTime']], ['00:00', '24:00', 14400]);
+      }
+      final own = WifiStrategy.buildPayload(l10n, 'A', form, album, album, advanced).payload!;
+      final weekday = own['weekday']! as Map;
+      expect([weekday['beginTime'], weekday['endTime'], weekday['timingTime']], ['09:00', '18:00', 3600]);
     });
   });
 

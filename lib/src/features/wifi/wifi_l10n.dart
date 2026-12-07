@@ -575,9 +575,9 @@ extension WifiL10n on AppL10n {
   );
   String get wifiSlideSameBeginEnd => pick('开始和结束时间不能相同', 'Start and end times cannot be the same', '開始時刻と終了時刻を同じにはできません');
   String get wifiSlideIntervalRange => pick(
-    '轮播间隔需在 10 分钟到 24 小时之间',
-    'The interval must be between 10 minutes and 24 hours',
-    '間隔は10分〜24時間の範囲で指定してください',
+    '轮播间隔需在 1 小时到 24 小时之间',
+    'The interval must be between 1 hour and 24 hours',
+    '間隔は1時間〜24時間の範囲で指定してください',
   );
   String get wifiSlideAnnivNeedDate => pick('请选择纪念日日期', 'Choose the anniversary date', '記念日の日付を選択してください');
   String wifiSlideCardError(String name, String error) => pick('$name：$error', '$name: $error', '$name：$error');
