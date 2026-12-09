@@ -682,6 +682,15 @@ Logout / successful account deletion / session expiry
     `carouselIntervalForWrite`: backend value first, then the read-back, then the 2 h default — same
     as the mini program's `resolveCarouselIntervalSeconds`. `CarouselSettingsPage` silently refetches
     the detail on entry. See `docs/history/2026-12/2026-12-07-ble-carousel-interval-minutes.md`.
+20. **Cast picker order and gallery detail first frame.** (2026-12-09, mirrors the mini program)
+    `showDevicePickerSheet` lists connected devices first (`pickerConnectedFirst`: BLE connected /
+    Wi-Fi `online` in `WifiStatusStore`, stable within each group, nothing filtered) for both the
+    official gallery and AI casting. `OfficialGalleryDetailPage` receives `fallbackThumbUrl` and
+    `fallbackRatio` (width/height measured by the list) so the hero starts at its real aspect instead of
+    the 3:4 fallback; the hero stacks the cached thumbnail under the original with a 「加载中…」 badge
+    until the original decodes (failure keeps the thumbnail and shows `galleryLoadFailed`). Without a
+    ratio it measures the thumbnail (list cache or detail `imgThumb`) behind a page-colour spinner
+    overlay for up to 3 s. See `docs/history/2026-12/2026-12-09-picker-connected-first-gallery-detail-hero.md`.
 
 ## Development Rules
 

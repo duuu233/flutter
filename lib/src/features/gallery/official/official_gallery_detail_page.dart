@@ -1,3 +1,4 @@
+import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -49,6 +50,8 @@ class OfficialGalleryDetailPage extends StatefulWidget {
     required this.photoId,
     this.fallbackTitle = '',
     this.fallbackImageUrl = '',
+    this.fallbackThumbUrl = '',
+    this.fallbackRatio = 0,
   });
 
   final PhotoFrameState state;
@@ -57,6 +60,11 @@ class OfficialGalleryDetailPage extends StatefulWidget {
   /// 列表已知的标题/原图：详情接口回来前先拿它顶上，进页面不至于空白一下。
   final String fallbackTitle;
   final String fallbackImageUrl;
+
+  /// 列表已缓存的缩略图与已量到的比例（宽/高，0＝没量到），2026-12-09 起由列表 / 收藏页交过来：
+  /// 首屏就按真实比例占位、先铺缩略图，原图到了再换上——横图不再先按 3:4 竖图撑高、等原图到了才缩回去。
+  final String fallbackThumbUrl;
+  final double fallbackRatio;
 
   @override
   State<OfficialGalleryDetailPage> createState() =>
@@ -79,6 +87,17 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
   /// 已经量过的那张图的 URL（详情回来前后 URL 会换一次，换了要重量）。
   String _measuredUrl = '';
 
+  /// 2026-12-09（横图点进详情先撑高再缩回、原图加载慢，同小程序 detail `heroSized` 一套）：
+  /// - [_heroSized] 比例已经定了（列表交来的比例 / 量缩略图 / 原图解码完）；没定之前大图和白卡都隐去、只转圈，
+  ///   定了才一次性亮出来，所以屏上看不到盒子先按 3:4 撑高再缩回去；最多等 [_kHeroPendingMax]；
+  /// - [_heroLoaded] 原图解码完：「加载中」角标撤掉（缩略图一直垫在原图下面）；[_heroFailed] 原图加载失败（角标改失败提示）。
+  bool _heroSized = false;
+  bool _heroLoaded = false;
+  bool _heroFailed = false;
+  String _measuredThumb = '';
+  Timer? _pendingTimer;
+  static const Duration _kHeroPendingMax = Duration(seconds: 3);
+
   /// 极端比例钳制（对齐小程序 `heroPad` 的 `[40, 240]`）：太扁的图会让白卡几乎顶到
   /// 导航栏。⚠️ 2026-09-01 起「能不能看全图」由 [_kCardMinHeight] 那条封顶负责，
   /// 这两个钳位只剩「别把盒子算成离谱值」的兜底作用。
@@ -98,12 +117,65 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
   String get _title => _detail?.title ?? widget.fallbackTitle;
   String get _imageUrl =>
       (_detail?.url.isNotEmpty ?? false) ? _detail!.url : widget.fallbackImageUrl;
+  String get _thumbUrl => widget.fallbackThumbUrl.isNotEmpty
+      ? widget.fallbackThumbUrl
+      : (_detail?.thumbUrl ?? '');
   bool get _favorited => _detail?.favorited ?? false;
 
   @override
   void initState() {
     super.initState();
+    final ratio = widget.fallbackRatio;
+    if (ratio > 0) {
+      _heroAspect = (1 / ratio).clamp(_kMinHeroAspect, _kMaxHeroAspect);
+      _heroSized = true;
+    } else {
+      _pendingTimer = Timer(_kHeroPendingMax, () {
+        if (mounted && !_heroSized) {
+          setState(() => _heroSized = true);
+        }
+      });
+      _measureThumb(widget.fallbackThumbUrl);
+    }
     _load();
+  }
+
+  @override
+  void dispose() {
+    _pendingTimer?.cancel();
+    super.dispose();
+  }
+
+  /// 比例还没定时先量缩略图（已在缓存里，通常同步就回来），量到即定版式。
+  void _measureThumb(String url) {
+    if (_heroSized || url.isEmpty || url == _measuredThumb) {
+      return;
+    }
+    _measuredThumb = url;
+    final stream = CachedNetworkImageProvider(url).resolve(const ImageConfiguration());
+    late final ImageStreamListener listener;
+    listener = ImageStreamListener(
+      (image, synchronousCall) {
+        stream.removeListener(listener);
+        final w = image.image.width.toDouble();
+        final h = image.image.height.toDouble();
+        if (w <= 0 || h <= 0) {
+          return;
+        }
+        final aspect = (h / w).clamp(_kMinHeroAspect, _kMaxHeroAspect);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted && !_heroSized) {
+            _pendingTimer?.cancel();
+            setState(() {
+              _heroAspect = aspect;
+              _heroSized = true;
+            });
+          }
+        });
+      },
+      onError: (error, stackTrace) => stream.removeListener(listener),
+    );
+    stream.addListener(listener);
   }
 
   Future<void> _load() async {
@@ -121,6 +193,8 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
         _detail = detail;
         _loading = false;
       });
+      // 直接进详情（列表没交缩略图）：比例还没定时用详情给的缩略图先量、先铺
+      _measureThumb(detail.thumbUrl);
     } catch (_) {
       if (!mounted) {
         return;
@@ -148,17 +222,35 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
         stream.removeListener(listener);
         final w = image.image.width.toDouble();
         final h = image.image.height.toDouble();
-        if (w <= 0 || h <= 0) {
-          return;
-        }
-        final aspect = (h / w).clamp(_kMinHeroAspect, _kMaxHeroAspect);
+        // 原图解码完：撤掉「加载中」角标；比例没定的这时一并定下（读不到尺寸就保持当前比例）
+        final aspect = w > 0 && h > 0
+            ? (h / w).clamp(_kMinHeroAspect, _kMaxHeroAspect)
+            : _heroAspect;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && aspect != _heroAspect) {
-            setState(() => _heroAspect = aspect);
+          if (!mounted) {
+            return;
           }
+          _pendingTimer?.cancel();
+          setState(() {
+            _heroAspect = aspect;
+            _heroSized = true;
+            _heroLoaded = true;
+          });
         });
       },
-      onError: (error, stackTrace) => stream.removeListener(listener),
+      onError: (error, stackTrace) {
+        stream.removeListener(listener);
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (!mounted) {
+            return;
+          }
+          _pendingTimer?.cancel();
+          setState(() {
+            _heroSized = true;
+            _heroFailed = true;
+          });
+        });
+      },
     );
     stream.addListener(listener);
   }
@@ -185,6 +277,7 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
           desc: detail.desc,
           url: detail.url,
           favorited: favorited,
+          thumbUrl: detail.thumbUrl,
         );
       });
       AppToast.show(
@@ -345,9 +438,22 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
                   //（与小程序 `.detail-hero { background: #dfe3e9 }` 同色），不是页面的米色。
                   child: ColoredBox(
                     color: const Color(0xFFDFE3E9),
-                    child: _imageUrl.isEmpty
-                        ? const SizedBox.expand()
-                        : CachedNetworkImage(
+                    // 2026-12-09：原图到之前先铺缩略图（列表交来的、已在缓存里）+「加载中」角标，
+                    // 原图解码完淡入盖上、角标撤掉；盒子大小不变。原图失败保留缩略图，角标改失败提示。
+                    // 缩略图一直垫在下面（不在原图到时撤掉）：原图有 500ms 淡入，撤早了中间会闪一下灰底。
+                    child: Stack(
+                      fit: StackFit.expand,
+                      children: [
+                        if (_thumbUrl.isNotEmpty)
+                          CachedNetworkImage(
+                            imageUrl: _thumbUrl,
+                            fit: BoxFit.contain,
+                            fadeInDuration: Duration.zero,
+                            placeholder: (context, url) => const SizedBox.expand(),
+                            errorWidget: (context, url, error) => const SizedBox.expand(),
+                          ),
+                        if (_imageUrl.isNotEmpty)
+                          CachedNetworkImage(
                             imageUrl: _imageUrl,
                             // ⚠️ 不能用 cover：盒子被 maxHeroHeight 压矮后比例不再等于图片比例，
                             // cover 会放大填满再裁掉两边。contain 在没被压矮时与 cover 逐像素相同。
@@ -356,6 +462,20 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
                             errorWidget: (context, url, error) =>
                                 const SizedBox.expand(),
                           ),
+                        if (!_heroLoaded)
+                          Positioned(
+                            left: 0,
+                            right: 0,
+                            bottom: 12,
+                            child: Center(
+                              child: _HeroLoadingBadge(
+                                label: _heroFailed ? l10n.galleryLoadFailed : l10n.galleryLoading,
+                                loading: !_heroFailed,
+                              ),
+                            ),
+                          ),
+                      ],
+                    ),
                   ),
                 ),
                 // 白卡吃掉剩余高度（＝小程序 `.detail-body{min-height:100%}` + `.detail-card{flex:1}`）：
@@ -420,6 +540,25 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
               ],
             ),
           ),
+          // 2026-12-09：比例还没定（缩略图没加载完就点进来 / 直接打开）时整块盖住、只转圈，
+          // 定了一次性亮出来——屏上看不到大图先按 3:4 撑高再缩回去（最多等 _kHeroPendingMax）。
+          // 顶栏写在它后面，返回键照常可点。
+          if (!_heroSized)
+            const Positioned.fill(
+              child: ColoredBox(
+                color: Color(0xFFF8F5EF),
+                child: Center(
+                  child: SizedBox(
+                    width: 30,
+                    height: 30,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 3,
+                      color: Color(0xFFEB5F1B),
+                    ),
+                  ),
+                ),
+              ),
+            ),
           // 顶栏压在大图上（沉浸式：只留返回键，标题白字会被浅色天空糊掉，索性不放标题）
           Positioned(
             top: MediaQuery.of(context).padding.top,
@@ -436,6 +575,42 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
               loading: _projecting,
               onPressed: _projecting ? null : _startProjection,
             ),
+          ),
+        ],
+      ),
+    );
+  }
+}
+
+/// 大图下沿居中的「加载中 / 图片加载失败」角标（2026-12-09，同小程序 `.detail-hero-loading`）。
+class _HeroLoadingBadge extends StatelessWidget {
+  const _HeroLoadingBadge({required this.label, required this.loading});
+
+  final String label;
+  final bool loading;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 4),
+      decoration: BoxDecoration(
+        color: const Color(0x731E1D1B),
+        borderRadius: BorderRadius.circular(999),
+      ),
+      child: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          if (loading) ...[
+            const SizedBox(
+              width: 11,
+              height: 11,
+              child: CircularProgressIndicator(strokeWidth: 1.5, color: Colors.white),
+            ),
+            const SizedBox(width: 5),
+          ],
+          Text(
+            label,
+            style: const TextStyle(color: Colors.white, fontSize: 11, height: 1.45),
           ),
         ],
       ),

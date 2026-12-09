@@ -188,6 +188,9 @@ class _OfficialGalleryFavoritesPageState
           photoId: photo.id,
           fallbackTitle: photo.title,
           fallbackImageUrl: photo.url,
+          // 2026-12-09：同图库列表，比例与缩略图交给详情
+          fallbackThumbUrl: photo.thumbUrl,
+          fallbackRatio: photo.ratio > 0 ? photo.ratio : (_ratios[photo.id] ?? 0),
         ),
       ),
     );

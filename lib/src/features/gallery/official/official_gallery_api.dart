@@ -260,6 +260,7 @@ class OfficialPhotoDetail {
     required this.desc,
     required this.url,
     required this.favorited,
+    this.thumbUrl = '',
   });
 
   factory OfficialPhotoDetail.fromJson(Map<String, dynamic> json) {
@@ -269,6 +270,7 @@ class OfficialPhotoDetail {
       desc: OfficialGalleryApi._toText(json['content']),
       url: OfficialGalleryApi._toText(json['img']),
       favorited: OfficialGalleryApi._toInt(json['isAlreadyCollected']) == 1,
+      thumbUrl: OfficialGalleryApi._toText(json['imgThumb']),
     );
   }
 
@@ -277,6 +279,9 @@ class OfficialPhotoDetail {
   final String desc;
   final String url;
   final bool favorited;
+
+  /// 缩略图（2026-12-09）：详情首屏原图到之前先铺它；直接进详情、列表没交缩略图时用。接口没给为空串。
+  final String thumbUrl;
 
   // `productSizeList` / `productSizes`（适用设备尺寸）后端仍下发，但两端都已按产品要求
   // 从详情页去掉（2026-08-12），所以这里不解析 —— 要恢复时照小程序 normalizeDetail 补即可。

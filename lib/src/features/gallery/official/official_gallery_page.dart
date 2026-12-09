@@ -299,6 +299,10 @@ class _OfficialGalleryPageState extends State<OfficialGalleryPage> {
           // 详情页自己会拉一次，这里先把列表已知的东西传过去，进页面不至于空白一下
           fallbackTitle: photo.title,
           fallbackImageUrl: photo.url,
+          // 2026-12-09：已量到的比例与缩略图一起交过去，详情首屏按真实比例占位、先铺缩略图，
+          // 横图不再先按 3:4 撑高、等原图到了才缩回去
+          fallbackThumbUrl: photo.thumbUrl,
+          fallbackRatio: photo.ratio > 0 ? photo.ratio : (_ratios[photo.id] ?? 0),
         ),
       ),
     );

@@ -24,20 +24,43 @@ import '../l10n/app_l10n.dart';
 /// 每行带连接状态——WiFi 版读 [WifiStatusStore]（调用方先 [refreshPickerWifiStatuses] 查一次），显示在线 / 离线 / 休眠中等；
 /// 蓝牙版按 [bleConnected] 显示「已连接 / 未连接」。所有已绑定设备都列出，不可投的 WiFi 版选了由调用方投屏前提示。
 ///
+/// 2026-12-09（同小程序 `utils/picker-devices.js` 的 `connectedFirst`）：已连接的排前面——
+/// 蓝牙版本机连着、WiFi 版在线的先列，其余在后；两组内部保持原顺序（稳定分组，不按名称重排）。
+///
 /// 返回值：用户按下主按钮时返回选中的设备；取消 / 点遮罩返回 null。
 Future<DeviceItem?> showDevicePickerSheet(
   BuildContext context, {
   required List<DeviceItem> devices,
   bool Function(DeviceItem device)? bleConnected,
 }) {
+  bool ble(DeviceItem device) => bleConnected?.call(device) ?? device.connected;
+  final ordered = pickerConnectedFirst(
+    devices,
+    isReady: (device) => device.isWifi
+        ? WifiStatusStore.instance.of(device.id).status == WifiOnlineStatus.online
+        : ble(device),
+  );
   return showModalBottomSheet<DeviceItem>(
     context: context,
     backgroundColor: Colors.transparent,
     barrierColor: const Color(0x6B1E1D1B),
     // 设备多时列表自己滚，主按钮不会被顶出屏幕
     isScrollControlled: true,
-    builder: (sheetContext) => _DevicePickerSheet(devices: devices, bleConnected: bleConnected),
+    builder: (sheetContext) => _DevicePickerSheet(devices: ordered, bleConnected: bleConnected),
   );
+}
+
+/// 选择投屏设备的行顺序：[isReady]（蓝牙已连接 / WiFi 在线）为真的排前面，两组内部保持原顺序。
+List<DeviceItem> pickerConnectedFirst(
+  List<DeviceItem> devices, {
+  required bool Function(DeviceItem device) isReady,
+}) {
+  final ready = <DeviceItem>[];
+  final rest = <DeviceItem>[];
+  for (final device in devices) {
+    (isReady(device) ? ready : rest).add(device);
+  }
+  return [...ready, ...rest];
 }
 
 class _DevicePickerSheet extends StatefulWidget {
