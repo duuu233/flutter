@@ -694,7 +694,8 @@ Logout / successful account deletion / session expiry
     detail `imgThumb`) under the original, both `BoxFit.contain` (never cropped); a centred spinner until
     the original decodes, `galleryOriginalLoadFailed` badge on failure; tapping the box opens a full-screen
     `InteractiveViewer` dialog (original, thumbnail fallback) under `TapGuard` key `preview`. The white
-    card still scrolls only internally (2026-09-02), unlike the mini program where it slides over the image.
+    card has 16 top corners like the mini program's 32rpx (clipped; replaces the 2026-09-02 square card) and
+    still scrolls only internally (2026-09-02), unlike the mini program where it slides over the image.
     See `docs/history/2026-12/2026-12-10-gallery-detail-contain-preview.md`.
 21. **Login / register pill fields adapt to narrow screens.** (2026-12-10) `AuthPillTextField` uses one
     icon–text gap for both pages (`iconGap` = 10; the per-page parameter and `registerIconGap` are

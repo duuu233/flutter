@@ -123,6 +123,16 @@ void main() {
       expect(detail.contains('_HeroSpinner('), isTrue);
       expect(detail.contains('galleryOriginalLoadFailed'), isTrue);
     });
+
+    test('白卡顶部两角圆角 16，同小程序 32rpx（2026-12-10）', () {
+      expect(
+        RegExp(
+          r'BorderRadius\.vertical\(\s*top:\s*Radius\.circular\(16\)',
+        ).hasMatch(detail),
+        isTrue,
+      );
+      expect(detail.contains('clipBehavior: Clip.antiAlias'), isTrue);
+    });
   });
 
   test('新增文案四个语种都有', () {

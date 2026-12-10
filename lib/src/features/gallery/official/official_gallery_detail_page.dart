@@ -468,10 +468,18 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
                 // 白卡吃掉剩余高度（＝小程序 `.detail-body{min-height:100%}` + `.detail-card{flex:1}`）：
                 // 底下不会露出一条页面米色。
                 Expanded(
-                  // 白卡不切圆角（2026-09-02 反馈）：与上面的图片框是硬邻接的上下两栏，
-                  // 圆角会在图片下沿两侧各露一小块页面米色，看着像没对齐。
-                  child: ColoredBox(
-                    color: Colors.white,
+                  // 白卡顶部两角圆角 16（2026-12-10 用户要求与小程序一致：`.detail-card` 的
+                  // `border-radius: 32rpx 32rpx 0 0`）。取代 2026-09-02「不切圆角」——当时图片框是灰底、
+                  // 圆角露出的米色像没对齐；现在图片框本身就是透明底露米色，与小程序观感相同。
+                  // clip：白卡内部滚动时文字不会画到圆角外面。
+                  child: Container(
+                    clipBehavior: Clip.antiAlias,
+                    decoration: const BoxDecoration(
+                      color: Colors.white,
+                      borderRadius: BorderRadius.vertical(
+                        top: Radius.circular(16),
+                      ),
+                    ),
                     child: SingleChildScrollView(
                       padding: EdgeInsets.fromLTRB(
                         24,
