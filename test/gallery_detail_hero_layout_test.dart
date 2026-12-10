@@ -52,7 +52,7 @@ void main() {
       }
     });
 
-    test('iPhone SE 1 按钮压住简介第二行约 13：用户 2026-12-10 定矮屏也按 70%，靠白卡内部上滑看全', () {
+    test('iPhone SE 1 按钮压住简介第二行约 13：用户 2026-12-10 定矮屏也按 70%，靠整页上滑看全', () {
       // App 是固定 dp，小程序 rpx 会随屏宽缩（小程序 SE 上仍有约 13px 间距），这是两端唯一的版式差。
       // 改托底 / 比例前先找用户确认，不要为了让这条变绿悄悄加回「白卡至少 210」。
       expect(gap('iPhone SE 1'), closeTo(-13.4, 0.1));
@@ -107,6 +107,35 @@ void main() {
       expect(detail.contains('galleryOriginalLoadFailed'), isTrue);
     });
 
+    test('白卡随整页上滑盖到图上：图片框垫底不滚，滚动区是透明留白 + 吃满剩余的白卡（2026-12-10）', () {
+      expect(detail.contains('SliverFillRemaining('), isTrue);
+      expect(detail.contains('hasScrollBody: false'), isTrue);
+      // 内容不足一屏时整页不动（不写 physics 会被当成主滚动视图、iOS 上空拖也会弹）
+      expect(detail.contains('physics: const ClampingScrollPhysics()'), isTrue);
+      // 09-02 那套「白卡只滚内部」的 SingleChildScrollView 已撤掉
+      expect(detail.contains('SingleChildScrollView('), isFalse);
+      // 点击挂在滚动区的留白上（图片框在滚动层下面收不到点击）
+      expect(
+        RegExp(
+          r'SliverToBoxAdapter\([\s\S]*?TapGuard\.run\(this, .preview., _previewHero\)[\s\S]*?SizedBox\(height: heroHeight\)',
+        ).hasMatch(detail),
+        isTrue,
+      );
+    });
+
+    test('其余交互对齐小程序：纯黑预览 + 长按保存、准备中半透明、拿不到详情 1.2 秒退回', () {
+      expect(detail.contains('barrierColor: Colors.black,'), isTrue);
+      expect(detail.contains('onLongPress: () => _onPreviewLongPress('), isTrue);
+      expect(detail.contains('NativeDeviceApi.saveImageToGallery('), isTrue);
+      expect(detail.contains('l10n.galleryPreparing'), isTrue);
+      expect(detail.contains('opacity: _projecting ? 0.55 : 1'), isTrue);
+      expect(detail.contains('l10n.galleryPreparingCast'), isTrue);
+      expect(detail.contains('Duration(milliseconds: 1200)'), isTrue);
+      // 转圈是匀速转的四分之一白边（同 `.detail-hero-spinner`），不是 Material 的伸缩转圈
+      expect(detail.contains('_SpinnerRingPainter'), isTrue);
+      expect(detail.contains('Duration(milliseconds: 800)'), isTrue);
+    });
+
     test('白卡顶部两角圆角 16，同小程序 32rpx（2026-12-10）', () {
       expect(
         RegExp(
@@ -123,6 +152,10 @@ void main() {
     expect(zh.galleryDetailTitle, '图片详情');
     expect(zh.galleryOriginalLoadFailed, '原图加载失败');
     expect(zh.galleryViewFullImage, '查看大图');
+    expect(zh.galleryPreparing, '准备中…');
+    expect(zh.galleryPreparingCast, '准备投屏');
+    expect(zh.gallerySaveImage, '保存图片');
+    expect(zh.galleryNoBoundDevice, '暂无已绑定电子纸设备，请先绑定电子纸设备');
     final han = RegExp(r'[㐀-鿿]');
     for (final lang in [AppLanguage.en, AppLanguage.ja, AppLanguage.zhHant]) {
       final l10n = AppL10n(lang);
@@ -130,6 +163,9 @@ void main() {
         l10n.galleryDetailTitle,
         l10n.galleryOriginalLoadFailed,
         l10n.galleryViewFullImage,
+        l10n.galleryPreparing,
+        l10n.galleryPreparingCast,
+        l10n.gallerySaveImage,
       ]) {
         expect(text, isNotEmpty);
         if (lang == AppLanguage.en) {

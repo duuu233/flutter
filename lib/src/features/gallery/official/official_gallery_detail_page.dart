@@ -3,6 +3,7 @@ import 'dart:math' as math;
 import 'package:cached_network_image/cached_network_image.dart';
 import 'package:flutter/material.dart';
 
+import '../../../native_device_api.dart';
 import '../../../routes/app_routes.dart';
 import '../../../shared/l10n/app_l10n.dart';
 import '../../../shared/permission_gate.dart';
@@ -31,10 +32,11 @@ import 'official_gallery_api.dart';
 ///      横图宽满屏上下留白，很长的竖图高满框左右留白。取代 08-13「盒子比例＝图片比例」、
 ///      09-01「封顶」与 12-09 上午「按列表比例首屏定版 + 定版前整块转圈」；
 ///   ③ 白卡顶 = 图片框下沿，**不压图**；
-///   ④ **整页不滚**（2026-09-02）：白卡只滚自己内部，图片一像素都盖不到。
-///      ⚠️ 与小程序的差异：小程序白卡随整页上滑会盖到图上，App 保持 09-02 的分栏做法；
+///   ④ 图片框垫在底层不滚，白卡**随整页上滑、盖到图上**；内容不足一屏时整页不动（2026-12-10 用户要求
+///      与小程序一致，取代 2026-09-02「上下分栏、白卡只滚内部、不盖图」）；白卡顶部两角圆角 16；
 ///   ⑤ 原图到之前先铺缩略图 + 正中转圈；原图失败保留缩略图，下沿提示「原图加载失败」；
-///   ⑥ 点图片框（含左右 / 上下留白处）全屏看大图（[_previewHero]，同 AI 对话页点图）。
+///   ⑥ 点图片（含左右 / 上下留白处）全屏看大图，纯黑底、双指缩放、点一下关、长按「保存图片」（[_previewHero]）；
+///   ⑦ 投屏准备中按钮显示「准备中…」半透明；详情拿不到时提示后 1.2 秒退回（均同小程序）。
 ///
 /// ⚠️ 「适用设备尺寸」那一块 2026-08-12 已按产品要求去掉（两端一致）：用户不按分辨率挑图，
 /// 它只是把白卡撑高、把大图挤没了。接口仍下发 `productSizeList`，端上不解析。
@@ -80,7 +82,7 @@ abstract final class GalleryDetailHeroLayout {
   ///
   /// ⚠️ 2026-12-10 同日先加过「矮屏白卡至少 210」的托底，用户要求矮屏也按 70% 后撤掉。代价：App 是固定 dp
   /// （小程序 rpx 会跟着屏宽缩），iPhone SE 1（568 高）上「开始投屏」会压住简介第二行约 13，
-  /// 简介靠白卡内部上滑看全；SE 2/3（667）仍有约 16 间距。
+  /// 简介靠整页上滑看全（白卡随之盖到图上，同小程序）；SE 2/3（667）仍有约 16 间距。
   static double cardTop({required double screenHeight}) =>
       screenHeight * heroFraction;
 
@@ -132,8 +134,7 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
         return;
       }
       if (detail == null) {
-        AppToast.warn(context, AppL10n.of(context).galleryPhotoGone);
-        Navigator.of(context).maybePop();
+        _failAndBack(AppL10n.of(context).galleryPhotoGone);
         return;
       }
       // 直接进详情（列表没交缩略图）时 _thumbUrl 自动退到详情给的 imgThumb
@@ -146,8 +147,19 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
         return;
       }
       setState(() => _loading = false);
-      AppToast.warn(context, AppL10n.of(context).galleryLoadFailed);
+      _failAndBack(AppL10n.of(context).galleryLoadFailed);
     }
+  }
+
+  /// 详情拿不到：提示后 1.2 秒退回列表（同小程序 `loadDetail`：`toast.show` + `setTimeout(navigateBack, 1200)`）。
+  /// 原来下架是立刻退、接口失败是留在页面上，两种都与小程序不一致（2026-12-10 对齐）。
+  void _failAndBack(String message) {
+    AppToast.show(context, message);
+    Future<void>.delayed(const Duration(milliseconds: 1200), () {
+      if (mounted) {
+        Navigator.of(context).maybePop();
+      }
+    });
   }
 
   /// 盯原图加载结果：解码完撤掉转圈，失败换提示（同小程序 `onHeroLoad` / `onHeroError`）。
@@ -188,9 +200,9 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
     stream.addListener(listener);
   }
 
-  /// 点图片看大图（2026-12-10，同小程序 2026-12-09 `onPreviewHero`）：全屏黑底、双指缩放、点一下关闭，
-  /// 写法同 AI 对话页 `_previewImage`。默认看原图；原图加载失败、或还没拿到原图地址时退回缩略图，
-  /// 两样都没有不响应。外面由 [TapGuard] 的 'preview' 锁包着（与投屏的 'projection' 分开），
+  /// 点图片看大图（2026-12-10，同小程序 2026-12-09 `onPreviewHero` → `wx.previewImage`）：纯黑底、双指缩放、
+  /// 点一下关闭、长按弹「保存图片」（[_onPreviewLongPress]）。默认看原图；原图加载失败、或还没拿到原图地址时
+  /// 退回缩略图，两样都没有不响应。外面由 [TapGuard] 的 'preview' 锁包着（与投屏的 'projection' 分开），
   /// 弹层关掉前连点不会叠开第二层。
   Future<void> _previewHero() async {
     final thumb = _thumbUrl;
@@ -206,9 +218,11 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
         : const SizedBox.shrink();
     await showDialog<void>(
       context: context,
-      barrierColor: Colors.black87,
+      // 纯黑（同 wx.previewImage；AI 对话页那处是 87% 黑，没动）
+      barrierColor: Colors.black,
       builder: (dialogContext) => GestureDetector(
         onTap: () => Navigator.of(dialogContext).pop(),
+        onLongPress: () => _onPreviewLongPress(dialogContext, url),
         child: InteractiveViewer(
           child: Center(
             child: CachedNetworkImage(
@@ -219,6 +233,51 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
           ),
         ),
       ),
+    );
+  }
+
+  /// 大图预览里长按（同小程序 `wx.previewImage` 的长按菜单）：只放「保存图片」+「取消」。
+  /// 微信菜单里的「发送给朋友 / 收藏 / 识别图中二维码」是微信自己的能力，App 没有对应项。
+  Future<void> _onPreviewLongPress(BuildContext dialogContext, String url) async {
+    final l10n = AppL10n.of(context);
+    final save = await showModalBottomSheet<bool>(
+      context: dialogContext,
+      backgroundColor: Colors.transparent,
+      builder: (sheetContext) => _PreviewActionSheet(
+        saveLabel: l10n.gallerySaveImage,
+        cancelLabel: l10n.cancel,
+      ),
+    );
+    if (save != true || !mounted) {
+      return;
+    }
+    await _saveImage(url);
+  }
+
+  /// 存进系统相册：下载到临时文件 → [NativeDeviceApi.saveImageToGallery]（Android→MediaStore、
+  /// iOS→Photos addOnly），三种收尾各自给话，同 AI 对话页「下载」。
+  Future<void> _saveImage(String url) async {
+    final l10n = AppL10n.of(context);
+    AppLoadingDialog.show(context, l10n.castProcessing);
+    String? path;
+    var saved = false;
+    try {
+      path = await RecastDownload.toTempFile(url);
+      if (path != null) {
+        saved = await NativeDeviceApi.saveImageToGallery(path);
+      }
+    } finally {
+      // 不做 mounted 门控：页面在 await 期间被卸载时也要收掉蒙层
+      AppLoadingDialog.hide(context);
+    }
+    if (!mounted) {
+      return;
+    }
+    AppToast.show(
+      context,
+      path == null
+          ? l10n.castRecordImageDownloadFailed
+          : (saved ? l10n.aiDownloaded : l10n.aiDownloadFailed),
     );
   }
 
@@ -333,7 +392,8 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
 
       // 预览页只接受本地路径，远程图必须先下下来
       String? path;
-      AppLoadingDialog.show(context, l10n.galRecastPreparing);
+      // 文案同小程序 `wx.showLoading({ title: '准备投屏' })`
+      AppLoadingDialog.show(context, l10n.galleryPreparingCast);
       try {
         path = await RecastDownload.toTempFile(_imageUrl);
       } finally {
@@ -383,11 +443,58 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
       backgroundColor: const Color(0xFFF8F5EF),
       body: Stack(
         children: [
-          // 顶栏 / 图片框 / 白卡是**上下分栏**（2026-09-02），不是「白卡浮在大图上」：
-          // 白卡 Expanded 吃掉剩下的全部高度、正好从图片框下沿接起。
-          // ⚠️ 别改回整页 SingleChildScrollView：那样白卡能被滑上来盖住图片，而图片是不滚的，
-          // 被盖住的部分就永远看不到 —— 产品要的「下面的文字不要挡住图片」正是这一条。
-          // 文字长了只滚白卡**内部**（见下面那个 SingleChildScrollView）。
+          // 图片框垫在最底层、不跟着滚（= 小程序 `.detail-hero` z-index:0）：顶栏下沿 ~ 白卡上沿、宽满屏、
+          // 透明底（留白露页面米色）。原图到之前先铺缩略图（列表交来的、已在缓存里）+ 正中转圈，原图解码完
+          // 淡入盖上、转圈撤掉；原图失败保留缩略图，转圈换成下沿「原图加载失败」。两张都是 contain、同一个框，
+          // 比例相同就逐像素重合；缩略图一直垫在下面（原图有 500ms 淡入，撤早了中间会闪一下底色）。
+          Positioned(
+            top: topInset + GalleryDetailHeroLayout.topBarHeight,
+            left: 0,
+            right: 0,
+            height: heroHeight,
+            child: Stack(
+              fit: StackFit.expand,
+              children: [
+                if (_thumbUrl.isNotEmpty)
+                  CachedNetworkImage(
+                    imageUrl: _thumbUrl,
+                    fit: BoxFit.contain,
+                    fadeInDuration: Duration.zero,
+                    placeholder: (context, url) => const SizedBox.expand(),
+                    errorWidget: (context, url, error) =>
+                        const SizedBox.expand(),
+                  ),
+                if (_imageUrl.isNotEmpty)
+                  CachedNetworkImage(
+                    imageUrl: _imageUrl,
+                    // 不裁不压（2026-12-09 第六轮）：横图宽满屏上下留白，长竖图高满框左右留白
+                    fit: BoxFit.contain,
+                    placeholder: (context, url) => const SizedBox.expand(),
+                    errorWidget: (context, url, error) =>
+                        const SizedBox.expand(),
+                  ),
+                if (!_heroLoaded && !heroFailed)
+                  Center(
+                    child: _HeroSpinner(semanticLabel: l10n.galleryLoading),
+                  ),
+                if (!_heroLoaded && heroFailed)
+                  Positioned(
+                    left: 0,
+                    right: 0,
+                    bottom: 12,
+                    child: Center(
+                      child: _HeroFailedBadge(
+                        label: l10n.galleryOriginalLoadFailed,
+                      ),
+                    ),
+                  ),
+              ],
+            ),
+          ),
+          // 顶栏 + 透明滚动区（= 小程序 page-nav + `.fold-scroll`）。2026-12-10 起白卡**随整页上滑、盖到图上**
+          //（用户要求与小程序一致，取代 2026-09-02「上下分栏、白卡只滚内部、不盖图」）：
+          // 滚动区第一块是与图片框同高的透明留白（= `.detail-spacer`），白卡接在它下面；
+          // 内容不足一屏时白卡吃满剩余高度、整页不可滚（= `.detail-body{min-height:100%}` + `.detail-card{flex:1}`）。
           Positioned.fill(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -395,142 +502,111 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
                 SizedBox(height: topInset),
                 // 2026-12-10 起不沉浸（同小程序第六轮）：图片在顶栏下面，普通深色标题
                 FigmaTopBar(title: l10n.galleryDetailTitle, showBack: true),
-                // 图片框：透明底，留白露页面米色（原来的灰底 #DFE3E9 随「封顶留边」一起撤掉）。
-                // 整块可点看大图，左右 / 上下留白处也算（同小程序 `.detail-spacer` 接点击）。
-                Semantics(
-                  button: true,
-                  label: l10n.galleryViewFullImage,
-                  child: GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: () => TapGuard.run(this, 'preview', _previewHero),
-                    child: SizedBox(
-                      height: heroHeight,
-                      // 原图到之前先铺缩略图（列表交来的、已在缓存里）+ 正中转圈，原图解码完淡入盖上、转圈撤掉；
-                      // 原图失败保留缩略图，转圈换成下沿「原图加载失败」。两张都是 contain、同一个框，
-                      // 比例相同就逐像素重合；缩略图一直垫在下面（不在原图到时撤掉）：原图有 500ms 淡入，
-                      // 撤早了中间会闪一下底色。
-                      child: Stack(
-                        fit: StackFit.expand,
-                        children: [
-                          if (_thumbUrl.isNotEmpty)
-                            CachedNetworkImage(
-                              imageUrl: _thumbUrl,
-                              fit: BoxFit.contain,
-                              fadeInDuration: Duration.zero,
-                              placeholder: (context, url) =>
-                                  const SizedBox.expand(),
-                              errorWidget: (context, url, error) =>
-                                  const SizedBox.expand(),
-                            ),
-                          if (_imageUrl.isNotEmpty)
-                            CachedNetworkImage(
-                              imageUrl: _imageUrl,
-                              // 不裁不压（2026-12-09 第六轮）：横图宽满屏上下留白，长竖图高满框左右留白
-                              fit: BoxFit.contain,
-                              placeholder: (context, url) =>
-                                  const SizedBox.expand(),
-                              errorWidget: (context, url, error) =>
-                                  const SizedBox.expand(),
-                            ),
-                          if (!_heroLoaded && !heroFailed)
-                            Center(
-                              child: _HeroSpinner(semanticLabel: l10n.galleryLoading),
-                            ),
-                          if (!_heroLoaded && heroFailed)
-                            Positioned(
-                              left: 0,
-                              right: 0,
-                              bottom: 12,
-                              child: Center(
-                                child: _HeroFailedBadge(
-                                  label: l10n.galleryOriginalLoadFailed,
-                                ),
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-                  ),
-                ),
-                // 白卡吃掉剩余高度（＝小程序 `.detail-body{min-height:100%}` + `.detail-card{flex:1}`）：
-                // 底下不会露出一条页面米色。
                 Expanded(
-                  // 白卡顶部两角圆角 16（2026-12-10 用户要求与小程序一致：`.detail-card` 的
-                  // `border-radius: 32rpx 32rpx 0 0`）。取代 2026-09-02「不切圆角」——当时图片框是灰底、
-                  // 圆角露出的米色像没对齐；现在图片框本身就是透明底露米色，与小程序观感相同。
-                  // clip：白卡内部滚动时文字不会画到圆角外面。
-                  child: Container(
-                    clipBehavior: Clip.antiAlias,
-                    decoration: const BoxDecoration(
-                      color: Colors.white,
-                      borderRadius: BorderRadius.vertical(
-                        top: Radius.circular(16),
+                  child: CustomScrollView(
+                    // 显式 Clamping：不写的话主滚动视图默认「内容不满也能拖」，iOS 上白卡会被拖得弹来弹去、
+                    // 下面露出一条米色；小程序这页内容不足一屏时就是不动的。
+                    physics: const ClampingScrollPhysics(),
+                    slivers: [
+                      // 留白：与图片框同高、正好盖在它上面，点它看大图（左右 / 上下留白处也算）。
+                      // 图片框在滚动层下面收不到点击，同小程序把点击挂在 `.detail-spacer` 上；白卡上滑时它跟着上移，
+                      // 始终对着露出来的那段图片。
+                      SliverToBoxAdapter(
+                        child: Semantics(
+                          button: true,
+                          label: l10n.galleryViewFullImage,
+                          child: GestureDetector(
+                            behavior: HitTestBehavior.opaque,
+                            onTap: () =>
+                                TapGuard.run(this, 'preview', _previewHero),
+                            child: SizedBox(height: heroHeight),
+                          ),
+                        ),
                       ),
-                    ),
-                    child: SingleChildScrollView(
-                      padding: EdgeInsets.fromLTRB(
-                        24,
-                        16,
-                        24,
-                        // 让开贴底的「开始投屏」：按钮是浮在上面的，不留出这段高度，
-                        // 简介长一点就会从按钮底下穿过去
-                        98 + bottomInset,
-                      ),
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            crossAxisAlignment: CrossAxisAlignment.center,
+                      SliverFillRemaining(
+                        hasScrollBody: false,
+                        // 白卡顶部两角圆角 16（= `.detail-card` 的 `border-radius: 32rpx 32rpx 0 0`）。
+                        child: Container(
+                          clipBehavior: Clip.antiAlias,
+                          decoration: const BoxDecoration(
+                            color: Colors.white,
+                            borderRadius: BorderRadius.vertical(
+                              top: Radius.circular(16),
+                            ),
+                          ),
+                          padding: EdgeInsets.fromLTRB(
+                            24,
+                            16,
+                            24,
+                            // 让开贴底的「开始投屏」（= 小程序 196rpx + 安全区）：按钮浮在上面，
+                            // 不留出这段高度，简介长一点就会从按钮底下穿过去
+                            98 + bottomInset,
+                          ),
+                          child: Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
                             children: [
-                              Expanded(
-                                child: Text(
-                                  _title,
+                              Row(
+                                crossAxisAlignment: CrossAxisAlignment.center,
+                                children: [
+                                  Expanded(
+                                    child: Text(
+                                      _title,
+                                      style: const TextStyle(
+                                        color: Color(0xFF2A2D32),
+                                        fontSize: 22,
+                                        fontWeight: FontWeight.w700,
+                                        height: 1.25,
+                                      ),
+                                    ),
+                                  ),
+                                  const SizedBox(width: 12),
+                                  _FavoriteButton(
+                                    favorited: _favorited,
+                                    label: _favorited
+                                        ? l10n.galleryCancelFavorite
+                                        : l10n.galleryFavorite,
+                                    onTap: _loading ? null : _toggleFavorite,
+                                  ),
+                                ],
+                              ),
+                              if ((_detail?.desc ?? '').isNotEmpty) ...[
+                                const SizedBox(height: 11),
+                                Text(
+                                  _detail!.desc,
                                   style: const TextStyle(
-                                    color: Color(0xFF2A2D32),
-                                    fontSize: 22,
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.25,
+                                    color: Color(0xFF8B8F96),
+                                    fontSize: 14,
+                                    height: 1.6,
                                   ),
                                 ),
-                              ),
-                              const SizedBox(width: 12),
-                              _FavoriteButton(
-                                favorited: _favorited,
-                                label: _favorited
-                                    ? l10n.galleryCancelFavorite
-                                    : l10n.galleryFavorite,
-                                onTap: _loading ? null : _toggleFavorite,
-                              ),
+                              ],
                             ],
                           ),
-                          if ((_detail?.desc ?? '').isNotEmpty) ...[
-                            const SizedBox(height: 11),
-                            Text(
-                              _detail!.desc,
-                              style: const TextStyle(
-                                color: Color(0xFF8B8F96),
-                                fontSize: 14,
-                                height: 1.6,
-                              ),
-                            ),
-                          ],
-                        ],
+                        ),
                       ),
-                    ),
+                    ],
                   ),
                 ),
               ],
             ),
           ),
-          // 离底 20（小程序 2026-12-09 第二轮把本页按钮从 60rpx 挪到 40rpx ≈ 20px，App 本来就是 20，不用动）
+          // 贴底「开始投屏」：离底 20（小程序本页 40rpx ≈ 20px）。准备中同小程序：文字换「准备中…」、
+          // 整枚按钮 55% 透明、不可点（`.cta-button--disabled`），不是灰底转圈。
           Positioned(
             left: 24,
             right: 24,
             bottom: 20 + bottomInset,
-            child: FigmaPrimaryButton(
-              label: l10n.galleryStartCast,
-              loading: _projecting,
-              onPressed: _projecting ? null : _startProjection,
+            child: IgnorePointer(
+              ignoring: _projecting,
+              child: Opacity(
+                opacity: _projecting ? 0.55 : 1,
+                child: FigmaPrimaryButton(
+                  label: _projecting
+                      ? l10n.galleryPreparing
+                      : l10n.galleryStartCast,
+                  onPressed: _startProjection,
+                ),
+              ),
             ),
           ),
         ],
@@ -540,16 +616,35 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
 }
 
 /// 原图到之前图片框正中的转圈（2026-12-09 第四轮，同小程序 `.detail-hero-loading`）：
-/// 36 圆形半透明底 + 18 白色转圈，去掉了原来的「加载中」文字。
-class _HeroSpinner extends StatelessWidget {
+/// 36 圆形半透明底 + 18 的圈，2 宽浅白底环上一段白色顶边，0.8 秒匀速转一圈
+///（= `.detail-hero-spinner`：`border-top-color: #fff` + `pageLoadingSpin 0.8s linear`），
+/// 不用 Material 那种忽长忽短的转圈。
+class _HeroSpinner extends StatefulWidget {
   const _HeroSpinner({required this.semanticLabel});
 
   final String semanticLabel;
 
   @override
+  State<_HeroSpinner> createState() => _HeroSpinnerState();
+}
+
+class _HeroSpinnerState extends State<_HeroSpinner>
+    with SingleTickerProviderStateMixin {
+  late final AnimationController _spin = AnimationController(
+    vsync: this,
+    duration: const Duration(milliseconds: 800),
+  )..repeat();
+
+  @override
+  void dispose() {
+    _spin.dispose();
+    super.dispose();
+  }
+
+  @override
   Widget build(BuildContext context) {
     return Semantics(
-      label: semanticLabel,
+      label: widget.semanticLabel,
       child: Container(
         width: 36,
         height: 36,
@@ -558,14 +653,97 @@ class _HeroSpinner extends StatelessWidget {
           color: Color(0x611E1D1B),
           shape: BoxShape.circle,
         ),
-        child: const SizedBox(
-          width: 18,
-          height: 18,
-          child: CircularProgressIndicator(
-            strokeWidth: 2,
-            color: Colors.white,
-            backgroundColor: Color(0x59FFFFFF),
+        child: RotationTransition(
+          turns: _spin,
+          child: const CustomPaint(
+            size: Size.square(18),
+            painter: _SpinnerRingPainter(),
           ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 浅白底环（35% 白）+ 顶部四分之一白边，同 CSS 圆形元素的 `border-top`。
+class _SpinnerRingPainter extends CustomPainter {
+  const _SpinnerRingPainter();
+
+  static const double _stroke = 2;
+
+  @override
+  void paint(Canvas canvas, Size size) {
+    final rect = (Offset.zero & size).deflate(_stroke / 2);
+    canvas.drawCircle(
+      rect.center,
+      rect.width / 2,
+      Paint()
+        ..color = const Color(0x59FFFFFF)
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = _stroke,
+    );
+    canvas.drawArc(
+      rect,
+      -3 * math.pi / 4,
+      math.pi / 2,
+      false,
+      Paint()
+        ..color = Colors.white
+        ..style = PaintingStyle.stroke
+        ..strokeWidth = _stroke,
+    );
+  }
+
+  @override
+  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+}
+
+/// 大图预览里长按弹出的菜单（同小程序 `wx.previewImage` 的长按菜单）：「保存图片」+「取消」。
+/// 白底、顶部圆角、两行之间一条灰缝，与微信那张系统菜单同款排法。
+class _PreviewActionSheet extends StatelessWidget {
+  const _PreviewActionSheet({
+    required this.saveLabel,
+    required this.cancelLabel,
+  });
+
+  final String saveLabel;
+  final String cancelLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    Widget row(String label, bool value) => InkWell(
+      onTap: () => Navigator.of(context).pop(value),
+      child: SizedBox(
+        height: 56,
+        child: Center(
+          child: Text(
+            label,
+            style: const TextStyle(
+              color: Color(0xFF2A2D32),
+              fontSize: 17,
+              height: 1.2,
+            ),
+          ),
+        ),
+      ),
+    );
+    return Material(
+      color: Colors.white,
+      clipBehavior: Clip.antiAlias,
+      borderRadius: const BorderRadius.vertical(top: Radius.circular(12)),
+      child: SafeArea(
+        top: false,
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            row(saveLabel, true),
+            const ColoredBox(
+              color: Color(0xFFF2F2F2),
+              child: SizedBox(height: 8),
+            ),
+            row(cancelLabel, false),
+          ],
         ),
       ),
     );

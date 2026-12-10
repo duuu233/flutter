@@ -690,12 +690,18 @@ Logout / successful account deletion / session expiry
     morning's ratio-based first frame, `fallbackRatio` and the 3 s pending overlay are gone): non-immersive
     `FigmaTopBar` titled `galleryDetailTitle`; the white card's top sits at 70% of the screen height on
     every screen (`GalleryDetailHeroLayout`; the user chose no short-screen floor, so on a 568-high
-    iPhone SE 1 the cast button overlaps the description's second line by ~13 and the card scrolls); the hero box spans top-bar bottom to card top, transparent, thumbnail (from the list or
+    iPhone SE 1 the cast button overlaps the description's second line by ~13 and the page scrolls); the
+    hero box spans top-bar bottom to card top, transparent, thumbnail (from the list or
     detail `imgThumb`) under the original, both `BoxFit.contain` (never cropped); a centred spinner until
     the original decodes, `galleryOriginalLoadFailed` badge on failure; tapping the box opens a full-screen
-    `InteractiveViewer` dialog (original, thumbnail fallback) under `TapGuard` key `preview`. The white
-    card has 16 top corners like the mini program's 32rpx (clipped; replaces the 2026-09-02 square card) and
-    still scrolls only internally (2026-09-02), unlike the mini program where it slides over the image.
+    `InteractiveViewer` dialog (solid black, original with thumbnail fallback, long-press 「保存图片」 via
+    `NativeDeviceApi.saveImageToGallery`) under `TapGuard` key `preview`. Like the mini program, the hero
+    stays fixed underneath and the page scrolls: a transparent spacer of the hero's height (it takes the
+    tap) followed by the white card in `SliverFillRemaining(hasScrollBody: false)` with
+    `ClampingScrollPhysics` (no scrolling when content fits), so the card slides up over the image — this
+    replaces the 2026-09-02 split layout where only the card scrolled. The card has 16 top corners
+    (mini program 32rpx). While preparing a cast the button reads 「准备中…」 at 55% opacity; a missing
+    detail toasts and pops after 1.2 s; the spinner is a uniformly rotating quarter ring (0.8 s).
     See `docs/history/2026-12/2026-12-10-gallery-detail-contain-preview.md`.
 21. **Login / register pill fields adapt to narrow screens.** (2026-12-10) `AuthPillTextField` uses one
     icon–text gap for both pages (`iconGap` = 10; the per-page parameter and `registerIconGap` are

@@ -2419,14 +2419,20 @@ class AppL10n {
   );
   String get galleryViewFullImage =>
       _pick('查看大图', 'View full image', '画像を拡大表示');
+  // 同小程序图库详情：投屏准备中按钮文字、下载原图时的蒙层文字、大图长按菜单
+  String get galleryPreparing => _pick('准备中…', 'Preparing…', '準備中…');
+  String get galleryPreparingCast =>
+      _pick('准备投屏', 'Preparing to cast…', 'キャスト準備中…');
+  String get gallerySaveImage => _pick('保存图片', 'Save Image', '画像を保存');
   String get galleryPhotoGone => _pick(
     '图片不存在或已下架',
     'This image no longer exists.',
     'この画像は存在しないか、公開が終了しました',
   );
   String get galleryStartCast => _pick('开始投屏', 'Start Casting', 'キャスト開始');
+  // 2026-12-10 中文对齐小程序官方图库详情的原话（「请先绑定电子纸设备」）
   String get galleryNoBoundDevice => _pick(
-    '暂无已绑定电子纸设备，请先绑定',
+    '暂无已绑定电子纸设备，请先绑定电子纸设备',
     'No paired e-paper device yet. Please pair one first.',
     'ペアリング済みの電子ペーパーがありません。先にペアリングしてください',
   );
