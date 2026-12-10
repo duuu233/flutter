@@ -691,6 +691,14 @@ Logout / successful account deletion / session expiry
     until the original decodes (failure keeps the thumbnail and shows `galleryLoadFailed`). Without a
     ratio it measures the thumbnail (list cache or detail `imgThumb`) behind a page-colour spinner
     overlay for up to 3 s. See `docs/history/2026-12/2026-12-09-picker-connected-first-gallery-detail-hero.md`.
+21. **Login / register pill fields adapt to narrow screens.** (2026-12-10) `AuthPillTextField` uses one
+    icon–text gap for both pages (`iconGap` = 10; the per-page parameter and `registerIconGap` are
+    gone). Below `compactBelowWidth` (320 pill width, roughly < 372dp screens) the paddings tighten
+    (18 / gap 8 / trailing 4); a hint that still overflows has only its font size stepped down
+    (0.5 steps, min 10, measured with the theme `bodyLarge` merged and the current text scaler).
+    The input area uses `LayoutBuilder`, which relies on the callers' `SizedBox(height: 56)` to
+    answer `IntrinsicHeight` — keep it. `accPasswordRuleHint` zh is now 「请设置6-12位数字加英文密码」.
+    See `docs/history/2026-12/2026-12-10-auth-pill-small-screen.md`.
 
 ## Development Rules
 

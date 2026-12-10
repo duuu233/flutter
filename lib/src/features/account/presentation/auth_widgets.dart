@@ -130,6 +130,16 @@ class BoltStarWordmark extends StatelessWidget {
 }
 
 /// 胶囊输入框（56 高 / 71 圆角 / 半透明白底），左图标 + 输入 + 可选尾部控件。
+///
+/// 2026-12-10 小屏适配：注册页密码行「请设置6-12位数字加英文密码」在 360dp 一类窄屏上被
+/// 截成省略号。改法分三层，宽屏只受第 ① 条影响：
+///   ① 图标—文字间距登录 / 注册统一收窄到 [iconGap]（原来登录 14、注册 16）；
+///   ② 胶囊宽度不足 [compactBelowWidth]（约 372dp 以下的屏）时左右内边距、尾部间距、
+///      图标间距一起收紧，360dp 上密码提示能按 14 号字完整放下；
+///   ③ 还放不下（320dp 屏、系统大字体）时只把**占位提示**的字号逐级缩小到刚好一行，
+///      最小 [minHintFontSize]；输入的文字不缩。
+/// 输入区用了 [LayoutBuilder] 量宽度：调用方都套着 `SizedBox(height: 56)`，页面外层的
+/// `IntrinsicHeight` 量高度时在那一层就返回，不会问到 LayoutBuilder——别去掉那层定高。
 class AuthPillTextField extends StatelessWidget {
   const AuthPillTextField({
     super.key,
@@ -143,7 +153,6 @@ class AuthPillTextField extends StatelessWidget {
     this.trailing,
     this.onSubmitted,
     this.autofillHints,
-    this.iconGap = 14,
   });
 
   final TextEditingController controller;
@@ -162,14 +171,20 @@ class AuthPillTextField extends StatelessWidget {
   /// 密码管理器自动填充提示（AutofillHints.email / .password）。
   final List<String>? autofillHints;
 
-  /// 左图标与输入文字之间的间距。登录页保持设计稿的 14；注册页单独取值
-  /// （见 [AuthPillTextField.registerIconGap]），所以做成参数而不是直接改死。
-  final double iconGap;
+  /// 左图标与输入文字之间的间距（登录 / 注册统一）。
+  /// 历史：注册页 2026-07-31 收到 8、2026-08-01 放到 16，登录页一直是 14；
+  /// 2026-12-10 用户要求缩小间距、兼容小屏，两页统一为 10。
+  static const double iconGap = 10;
 
-  /// 注册页专用的图标—文字间距。
-  /// 2026-07-31 曾按需求收窄到 8；2026-08-01 产品复看后要求「每个输入框项的图标和
-  /// label 文案的间距放大一点」，调到 16（比登录页的 14 再宽一档，四行统一）。
-  static const double registerIconGap = 16;
+  /// 胶囊宽度小于它时走紧凑间距（页面左右各 26 内边距，对应约 372dp 以下的屏：
+  /// 360dp 安卓收紧，375dp 及以上的 iPhone 保持原样）。
+  static const double compactBelowWidth = 320;
+
+  /// 占位提示缩小字号的下限；再放不下就照旧省略号。
+  static const double minHintFontSize = 10;
+
+  /// 量提示宽度时留的余量：光标、字形测量误差，免得算着刚好、画出来差半个像素被截。
+  static const double _hintSlack = 2;
 
   @override
   Widget build(BuildContext context) {
@@ -181,45 +196,99 @@ class AuthPillTextField extends StatelessWidget {
           color: showError ? const Color(0xFFFF3B3B) : Colors.transparent,
         ),
       ),
-      child: Padding(
-        padding: const EdgeInsets.only(left: 24, right: 25),
-        child: Row(
-          children: [
-            icon,
-            SizedBox(width: iconGap),
-            Expanded(
-              child: TextField(
-                controller: controller,
-                keyboardType: keyboardType,
-                textInputAction: textInputAction,
-                obscureText: obscureText,
-                onSubmitted: onSubmitted,
-                autofillHints: autofillHints,
-                cursorColor: const Color(0xFFEB5F1B),
-                style: AuthTextStyles.input,
-                decoration:
-                    const InputDecoration(
-                      isCollapsed: true,
-                      filled: false,
-                      fillColor: Colors.transparent,
-                      hoverColor: Colors.transparent,
-                      border: InputBorder.none,
-                      enabledBorder: InputBorder.none,
-                      focusedBorder: InputBorder.none,
-                      disabledBorder: InputBorder.none,
-                      errorBorder: InputBorder.none,
-                      focusedErrorBorder: InputBorder.none,
-                    ).copyWith(
-                      hintText: hintText,
-                      hintStyle: AuthTextStyles.inputHint,
+      child: LayoutBuilder(
+        builder: (context, constraints) {
+          final compact = constraints.maxWidth < compactBelowWidth;
+          return Padding(
+            padding: compact
+                ? const EdgeInsets.only(left: 18, right: 18)
+                : const EdgeInsets.only(left: 24, right: 25),
+            child: Row(
+              children: [
+                icon,
+                SizedBox(width: compact ? 8 : iconGap),
+                Expanded(
+                  child: LayoutBuilder(
+                    builder: (context, inputConstraints) => TextField(
+                      controller: controller,
+                      keyboardType: keyboardType,
+                      textInputAction: textInputAction,
+                      obscureText: obscureText,
+                      onSubmitted: onSubmitted,
+                      autofillHints: autofillHints,
+                      cursorColor: const Color(0xFFEB5F1B),
+                      style: AuthTextStyles.input,
+                      decoration:
+                          const InputDecoration(
+                            isCollapsed: true,
+                            filled: false,
+                            fillColor: Colors.transparent,
+                            hoverColor: Colors.transparent,
+                            border: InputBorder.none,
+                            enabledBorder: InputBorder.none,
+                            focusedBorder: InputBorder.none,
+                            disabledBorder: InputBorder.none,
+                            errorBorder: InputBorder.none,
+                            focusedErrorBorder: InputBorder.none,
+                          ).copyWith(
+                            hintText: hintText,
+                            hintStyle: _fittedHintStyle(
+                              context,
+                              inputConstraints.maxWidth,
+                            ),
+                          ),
                     ),
-              ),
+                  ),
+                ),
+                if (trailing != null) ...[
+                  SizedBox(width: compact ? 4 : 8),
+                  trailing!,
+                ],
+              ],
             ),
-            if (trailing != null) ...[const SizedBox(width: 8), trailing!],
-          ],
-        ),
+          );
+        },
       ),
     );
+  }
+
+  /// 占位提示放得下就原样用 [AuthTextStyles.inputHint]；放不下按 0.5 一档缩字号，
+  /// 直到一行放得下或到 [minHintFontSize]。按当前 textScaler 实测，系统大字体下同样生效。
+  ///
+  /// 量的时候先并上主题的 bodyLarge：InputDecorator 画提示时会把它垫在 hintStyle 底下，
+  /// M3 字形几何带 letterSpacing 0.5（inputHint 没写），只量 inputHint 会少算约 7dp。
+  TextStyle _fittedHintStyle(BuildContext context, double maxWidth) {
+    const base = AuthTextStyles.inputHint;
+    final available = maxWidth - _hintSlack;
+    if (hintText.isEmpty || !available.isFinite || available <= 0) {
+      return base;
+    }
+    final measured = Theme.of(context).textTheme.bodyLarge?.merge(base) ?? base;
+    final painter = TextPainter(
+      textDirection: Directionality.of(context),
+      textScaler: MediaQuery.textScalerOf(context),
+      maxLines: 1,
+    );
+    try {
+      var fontSize = base.fontSize!;
+      while (true) {
+        painter
+          ..text = TextSpan(
+            text: hintText,
+            style: measured.copyWith(fontSize: fontSize),
+          )
+          ..layout();
+        if (painter.width <= available || fontSize <= minHintFontSize) {
+          break;
+        }
+        fontSize -= 0.5;
+      }
+      return fontSize == base.fontSize
+          ? base
+          : base.copyWith(fontSize: fontSize);
+    } finally {
+      painter.dispose();
+    }
   }
 }
 

@@ -399,8 +399,9 @@ class AppL10n {
   String get accPasswordEmpty =>
       _pick('密码不能为空', 'Password cannot be empty', 'パスワードは空にできません');
   // 密码规则（注册 / 忘记密码 / 修改密码设置新密码时用；登录页不校验规则）。
+  // 2026-12-10「请输入」改「请设置」（用户要求）：这几处都是设新密码；英 / 日原本就不带「输入」，不动。
   String get accPasswordRuleHint =>
-      _pick('请输入6-12位数字加英文密码', '6-12 chars, letters/numbers', '6〜12桁の英数字');
+      _pick('请设置6-12位数字加英文密码', '6-12 chars, letters/numbers', '6〜12桁の英数字');
   String get accPasswordRuleError => _pick(
     '密码需为6-12位数字和英文字母组合，不支持符号',
     'Password must be 6-12 characters and contain both letters and digits. Symbols are not supported.',
