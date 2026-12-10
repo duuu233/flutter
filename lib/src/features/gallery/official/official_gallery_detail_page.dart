@@ -1,4 +1,3 @@
-import 'dart:async';
 import 'dart:math' as math;
 
 import 'package:cached_network_image/cached_network_image.dart';
@@ -7,6 +6,7 @@ import 'package:flutter/material.dart';
 import '../../../routes/app_routes.dart';
 import '../../../shared/l10n/app_l10n.dart';
 import '../../../shared/permission_gate.dart';
+import '../../../shared/tap_guard.dart';
 import '../../../shared/widgets/app_toast.dart';
 import '../../../shared/widgets/app_widgets.dart';
 import '../../../shared/widgets/device_picker_sheet.dart';
@@ -21,22 +21,20 @@ import 'official_gallery_api.dart';
 
 /// 官方图库·图片详情，对照小程序 `photo-album/subpackages/gallery/detail`。
 ///
-/// 版式：**上下分栏**——大图铺到状态栏（沉浸式，高度**按图片真实比例**算）在上，
-/// 白卡（标题 + 收藏 + 简介）接在图的下沿、吃掉剩余高度，贴底浮着「开始投屏」。
+/// 版式（2026-12-10 同步小程序 2026-12-09 下午六轮改完的最终版）：
+/// 顶栏（返回 +「图片详情」深色标题，**不再沉浸**）→ **图片框**（顶栏下沿 ~ 白卡上沿、宽满屏、透明底，
+/// 留白露页面米色）→ 白卡（标题 + 收藏 + 简介）吃掉剩余高度，贴底浮着「开始投屏」。
 ///
-/// 产品要求「下面的文字不要挡住图片、整张图要完整展示、下面适当减少高度」，
-/// 为此定死四条（前三条与小程序 `detail.wxss` 的 --hero-max/--detail-card-min 同一套）：
-///   ① 白卡顶 = 大图下沿，**不压图**（2026-09-01 去掉了原来往上压的 3% 屏高，
-///      压上去的那一条正好是图的下沿）；
-///   ② 大图高度封顶在「屏高 − 底部文字区」，底部文字区收到 [_kCardMinHeight]（够放标题 + 两行简介
-///      + 让开贴底按钮）而不是原来写死的 45% 屏高；
-///   ③ 封顶后盒子比例不再等于图片比例，[BoxFit.cover] 会开始裁两边，所以改用 [BoxFit.contain]
-///      —— 没被封顶时（绝大多数图）两者逐像素相同；
-///   ④ **整页不滚**（2026-09-02）：原来大图垫在一个整页 [SingleChildScrollView] 下面、自己不跟着滚，
-///      白卡一被滑上来就把图盖住，盖住的部分永远看不到。①②③ 只保证了「静止时」看得全，
-///      标题折两行或简介超过两行就会让整页可滚，图照样被盖 —— 这正是反馈里「图片还是被下方的
-///      内容遮挡」。现在改成 [Column] 分栏，白卡只滚**自己内部**，大图一像素都盖不到
-///      （＝小程序 `.detail-body{min-height:100%}` + `.detail-card{flex:1}` 那套常态不可滚的效果）。
+///   ① 白卡上沿固定在屏高的 70%（= 小程序 `--hero-h: 70vh`），不再按图片比例算盒子；
+///      矮屏上白卡至少留 [GalleryDetailHeroLayout.cardMinHeight]（App 独有，见那条常量）；
+///   ② 原图与缩略图一律 [BoxFit.contain]，整张图等比缩进框里、上下左右居中——**不裁、不压**：
+///      横图宽满屏上下留白，很长的竖图高满框左右留白。取代 08-13「盒子比例＝图片比例」、
+///      09-01「封顶」与 12-09 上午「按列表比例首屏定版 + 定版前整块转圈」；
+///   ③ 白卡顶 = 图片框下沿，**不压图**；
+///   ④ **整页不滚**（2026-09-02）：白卡只滚自己内部，图片一像素都盖不到。
+///      ⚠️ 与小程序的差异：小程序白卡随整页上滑会盖到图上，App 保持 09-02 的分栏做法；
+///   ⑤ 原图到之前先铺缩略图 + 正中转圈；原图失败保留缩略图，下沿提示「原图加载失败」；
+///   ⑥ 点图片框（含左右 / 上下留白处）全屏看大图（[_previewHero]，同 AI 对话页点图）。
 ///
 /// ⚠️ 「适用设备尺寸」那一块 2026-08-12 已按产品要求去掉（两端一致）：用户不按分辨率挑图，
 /// 它只是把白卡撑高、把大图挤没了。接口仍下发 `productSizeList`，端上不解析。
@@ -51,7 +49,6 @@ class OfficialGalleryDetailPage extends StatefulWidget {
     this.fallbackTitle = '',
     this.fallbackImageUrl = '',
     this.fallbackThumbUrl = '',
-    this.fallbackRatio = 0,
   });
 
   final PhotoFrameState state;
@@ -61,14 +58,53 @@ class OfficialGalleryDetailPage extends StatefulWidget {
   final String fallbackTitle;
   final String fallbackImageUrl;
 
-  /// 列表已缓存的缩略图与已量到的比例（宽/高，0＝没量到），2026-12-09 起由列表 / 收藏页交过来：
-  /// 首屏就按真实比例占位、先铺缩略图，原图到了再换上——横图不再先按 3:4 竖图撑高、等原图到了才缩回去。
+  /// 列表已缓存的缩略图（2026-12-09 起由列表 / 收藏页交过来）：原图到之前先铺它。
+  /// 12-09 上午一起交过来的列表比例 `fallbackRatio` 已随「按比例定版」撤掉（2026-12-10）。
   final String fallbackThumbUrl;
-  final double fallbackRatio;
 
   @override
   State<OfficialGalleryDetailPage> createState() =>
       _OfficialGalleryDetailPageState();
+}
+
+/// 图片详情首屏版式（纯函数，单测直接核对各机型的数）。
+abstract final class GalleryDetailHeroLayout {
+  /// 白卡上沿离屏幕顶端的比例（= 小程序 `--hero-h: 70vh`；2026-12-09 先 75vh，第二轮收到 70vh
+  /// 给按钮让出间距）。
+  static const double heroFraction = 0.7;
+
+  /// 白卡最少留多高（App 独有的下限）：内边距 16 + 标题 / 收藏行 36 + 简介间距 11 + 两行 45
+  /// + 让开贴底「开始投屏」的 98 ≈ 206，取整 210；底部安全区另加。
+  ///
+  /// 小程序用 rpx，小屏上字号、按钮跟着屏宽一起缩，70vh 在 SE 上仍有约 13px 间距；App 是固定 dp，
+  /// 矮屏（≈ 700 以下）上 30% 屏高放不下标题 + 两行简介 + 按钮，所以在这里托底，白卡上沿取两者中更靠上的。
+  /// iPhone 13 / 大屏安卓仍是 70%，只有矮屏会让图片框矮一点。
+  static const double cardMinHeight = 210;
+
+  /// [FigmaTopBar] 的定高。
+  static const double topBarHeight = 56;
+
+  /// 白卡上沿离屏幕顶端的距离。
+  static double cardTop({
+    required double screenHeight,
+    required double bottomInset,
+  }) => math.min(
+    screenHeight * heroFraction,
+    screenHeight - bottomInset - cardMinHeight,
+  );
+
+  /// 图片框高度（顶栏下沿 ~ 白卡上沿）。窗口很矮（桌面端拖小、分屏）时差值会是负数，
+  /// 负高度会让 SizedBox 直接断言崩掉，所以兜到 0。
+  static double heroHeight({
+    required double screenHeight,
+    required double topInset,
+    required double bottomInset,
+  }) => math.max(
+    0.0,
+    cardTop(screenHeight: screenHeight, bottomInset: bottomInset) -
+        topInset -
+        topBarHeight,
+  );
 }
 
 class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
@@ -77,40 +113,13 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
   bool _toggling = false;
   bool _projecting = false;
 
-  /// 顶部大图的**真实**高宽比（高/宽）。首屏按 3:4 竖图占位（与列表 [OfficialGalleryApi
-  /// .kDefaultRatio] 同源），图解码完按真实宽高校正这一张。
-  ///
-  /// ⚠️ 只能靠加载完的图去量：后端列表与详情**都不下发图片宽高**
-  /// （见 [OfficialGalleryApi] 文件头缺口①）。
-  double _heroAspect = 1 / OfficialGalleryApi.kDefaultRatio;
-
-  /// 已经量过的那张图的 URL（详情回来前后 URL 会换一次，换了要重量）。
-  String _measuredUrl = '';
-
-  /// 2026-12-09（横图点进详情先撑高再缩回、原图加载慢，同小程序 detail `heroSized` 一套）：
-  /// - [_heroSized] 比例已经定了（列表交来的比例 / 量缩略图 / 原图解码完）；没定之前大图和白卡都隐去、只转圈，
-  ///   定了才一次性亮出来，所以屏上看不到盒子先按 3:4 撑高再缩回去；最多等 [_kHeroPendingMax]；
-  /// - [_heroLoaded] 原图解码完：「加载中」角标撤掉（缩略图一直垫在原图下面）；[_heroFailed] 原图加载失败（角标改失败提示）。
-  bool _heroSized = false;
+  /// 原图状态，只用来撤 / 换图片框上那一层（不再量尺寸，contain 自己按比例缩进框里）：
+  /// [_heroLoaded] 原图解码完，转圈撤掉；[_heroFailed] 原图加载失败，转圈换成「原图加载失败」。
   bool _heroLoaded = false;
   bool _heroFailed = false;
-  String _measuredThumb = '';
-  Timer? _pendingTimer;
-  static const Duration _kHeroPendingMax = Duration(seconds: 3);
 
-  /// 极端比例钳制（对齐小程序 `heroPad` 的 `[40, 240]`）：太扁的图会让白卡几乎顶到
-  /// 导航栏。⚠️ 2026-09-01 起「能不能看全图」由 [_kCardMinHeight] 那条封顶负责，
-  /// 这两个钳位只剩「别把盒子算成离谱值」的兜底作用。
-  static const double _kMinHeroAspect = 0.4;
-  static const double _kMaxHeroAspect = 2.4;
-
-  /// 底部文字区（白卡）最少要留多高：内边距 16 + 标题/收藏行 36 + 简介 11 + 两行 45 +
-  /// 让开贴底「开始投屏」的 98 ≈ 206，取整 210；底部安全区另加。
-  /// 与小程序 `--detail-card-min: 420rpx` 同一笔账（420rpx 在 375pt 屏上正是 210）。
-  ///
-  /// ⚠️ 它同时是大图的高度上限（屏高 − 它）。调小 = 图更大、文字区更挤；
-  /// 调大 = 矮屏上更多图会被缩进框里（两侧留底色）。
-  static const double _kCardMinHeight = 210;
+  /// 已经挂过监听的原图 URL（详情回来前后 URL 可能换一次，换了要重挂）。
+  String _watchedUrl = '';
 
   PhotoFrameState get state => widget.state;
 
@@ -125,57 +134,7 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
   @override
   void initState() {
     super.initState();
-    final ratio = widget.fallbackRatio;
-    if (ratio > 0) {
-      _heroAspect = (1 / ratio).clamp(_kMinHeroAspect, _kMaxHeroAspect);
-      _heroSized = true;
-    } else {
-      _pendingTimer = Timer(_kHeroPendingMax, () {
-        if (mounted && !_heroSized) {
-          setState(() => _heroSized = true);
-        }
-      });
-      _measureThumb(widget.fallbackThumbUrl);
-    }
     _load();
-  }
-
-  @override
-  void dispose() {
-    _pendingTimer?.cancel();
-    super.dispose();
-  }
-
-  /// 比例还没定时先量缩略图（已在缓存里，通常同步就回来），量到即定版式。
-  void _measureThumb(String url) {
-    if (_heroSized || url.isEmpty || url == _measuredThumb) {
-      return;
-    }
-    _measuredThumb = url;
-    final stream = CachedNetworkImageProvider(url).resolve(const ImageConfiguration());
-    late final ImageStreamListener listener;
-    listener = ImageStreamListener(
-      (image, synchronousCall) {
-        stream.removeListener(listener);
-        final w = image.image.width.toDouble();
-        final h = image.image.height.toDouble();
-        if (w <= 0 || h <= 0) {
-          return;
-        }
-        final aspect = (h / w).clamp(_kMinHeroAspect, _kMaxHeroAspect);
-        WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (mounted && !_heroSized) {
-            _pendingTimer?.cancel();
-            setState(() {
-              _heroAspect = aspect;
-              _heroSized = true;
-            });
-          }
-        });
-      },
-      onError: (error, stackTrace) => stream.removeListener(listener),
-    );
-    stream.addListener(listener);
   }
 
   Future<void> _load() async {
@@ -189,12 +148,11 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
         Navigator.of(context).maybePop();
         return;
       }
+      // 直接进详情（列表没交缩略图）时 _thumbUrl 自动退到详情给的 imgThumb
       setState(() {
         _detail = detail;
         _loading = false;
       });
-      // 直接进详情（列表没交缩略图）：比例还没定时用详情给的缩略图先量、先铺
-      _measureThumb(detail.thumbUrl);
     } catch (_) {
       if (!mounted) {
         return;
@@ -204,15 +162,19 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
     }
   }
 
-  /// 量出大图真实比例（后端不下发宽高，只能从解码后的图上取）。
+  /// 盯原图加载结果：解码完撤掉转圈，失败换提示（同小程序 `onHeroLoad` / `onHeroError`）。
   ///
   /// ⚠️ 与瀑布流那处同样的两个坑：图若已在缓存里，监听会**同步**触发，直接 setState
-  /// 就是「build 期间 setState」；同一张量过一次就够，别在每次 build 里再挂监听。
-  void _measureHero(String url) {
-    if (url.isEmpty || url == _measuredUrl) {
+  /// 就是「build 期间 setState」；同一张挂一次就够，别在每次 build 里再挂监听。
+  /// 与下面的 [CachedNetworkImage] 用同一个 provider / 缓存，不会多下一份。
+  void _watchHero(String url) {
+    if (url.isEmpty || url == _watchedUrl) {
       return;
     }
-    _measuredUrl = url;
+    // URL 换了（列表给的 → 详情给的）：状态从头算。这里在 build 里、读这两个字段之前，直接赋值即可
+    _watchedUrl = url;
+    _heroLoaded = false;
+    _heroFailed = false;
     final stream = CachedNetworkImageProvider(
       url,
     ).resolve(const ImageConfiguration());
@@ -220,39 +182,56 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
     listener = ImageStreamListener(
       (image, synchronousCall) {
         stream.removeListener(listener);
-        final w = image.image.width.toDouble();
-        final h = image.image.height.toDouble();
-        // 原图解码完：撤掉「加载中」角标；比例没定的这时一并定下（读不到尺寸就保持当前比例）
-        final aspect = w > 0 && h > 0
-            ? (h / w).clamp(_kMinHeroAspect, _kMaxHeroAspect)
-            : _heroAspect;
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) {
-            return;
+          if (mounted && url == _watchedUrl) {
+            setState(() => _heroLoaded = true);
           }
-          _pendingTimer?.cancel();
-          setState(() {
-            _heroAspect = aspect;
-            _heroSized = true;
-            _heroLoaded = true;
-          });
         });
       },
       onError: (error, stackTrace) {
         stream.removeListener(listener);
         WidgetsBinding.instance.addPostFrameCallback((_) {
-          if (!mounted) {
-            return;
+          if (mounted && url == _watchedUrl) {
+            setState(() => _heroFailed = true);
           }
-          _pendingTimer?.cancel();
-          setState(() {
-            _heroSized = true;
-            _heroFailed = true;
-          });
         });
       },
     );
     stream.addListener(listener);
+  }
+
+  /// 点图片看大图（2026-12-10，同小程序 2026-12-09 `onPreviewHero`）：全屏黑底、双指缩放、点一下关闭，
+  /// 写法同 AI 对话页 `_previewImage`。默认看原图；原图加载失败、或还没拿到原图地址时退回缩略图，
+  /// 两样都没有不响应。外面由 [TapGuard] 的 'preview' 锁包着（与投屏的 'projection' 分开），
+  /// 弹层关掉前连点不会叠开第二层。
+  Future<void> _previewHero() async {
+    final thumb = _thumbUrl;
+    final url = _heroFailed
+        ? (thumb.isNotEmpty ? thumb : _imageUrl)
+        : (_imageUrl.isNotEmpty ? _imageUrl : thumb);
+    if (url.isEmpty) {
+      return;
+    }
+    // 原图还在下载 / 下载失败时先垫已在缓存里的缩略图，不是一片黑
+    Widget fallback(BuildContext context) => thumb.isNotEmpty && thumb != url
+        ? CachedNetworkImage(imageUrl: thumb, fadeInDuration: Duration.zero)
+        : const SizedBox.shrink();
+    await showDialog<void>(
+      context: context,
+      barrierColor: Colors.black87,
+      builder: (dialogContext) => GestureDetector(
+        onTap: () => Navigator.of(dialogContext).pop(),
+        child: InteractiveViewer(
+          child: Center(
+            child: CachedNetworkImage(
+              imageUrl: url,
+              placeholder: (context, url) => fallback(context),
+              errorWidget: (context, url, error) => fallback(context),
+            ),
+          ),
+        ),
+      ),
+    );
   }
 
   Future<void> _toggleFavorite() async {
@@ -401,88 +380,96 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
-    final size = MediaQuery.of(context).size;
-    final bottomInset = MediaQuery.of(context).padding.bottom;
-    _measureHero(_imageUrl);
-    // 大图**不裁**（2026-08-13，两端一致）：原来是「宽满屏 + 写死 58% 屏高 + cover」，
-    // 两个比例对不上时 cover 会放大填满再把多出来的裁掉——横图裁上下、竖图裁左右，
-    // 正是反馈里的「图片被压缩了」。现在盒子比例＝图片比例，一个像素都裁不掉。
-    //
-    // 2026-09-01 再封一次顶：大图占的是固定的一栏，越过「屏高 − 底部文字区」的部分谁也看不到，
-    // 与其让长图的下半截落在屏幕外，不如把整张图缩进框里（配 BoxFit.contain）。
-    // math.max 兜一手：窗口比底部文字区还矮时（桌面端把窗口拖到很小）差值会是负数，
-    // 负高度会让 SizedBox 直接断言崩掉。
-    final maxHeroHeight = math.max(
-      0.0,
-      size.height - (_kCardMinHeight + bottomInset),
+    final media = MediaQuery.of(context);
+    final topInset = media.padding.top;
+    final bottomInset = media.padding.bottom;
+    _watchHero(_imageUrl);
+    // 详情接口失败、手上又没有原图地址：按原图失败处理（留缩略图 + 提示），别一直转圈
+    final heroFailed = _heroFailed || (!_loading && _imageUrl.isEmpty);
+    final heroHeight = GalleryDetailHeroLayout.heroHeight(
+      screenHeight: media.size.height,
+      topInset: topInset,
+      bottomInset: bottomInset,
     );
-    final heroHeight = math.min(size.width * _heroAspect, maxHeroHeight);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8F5EF),
       body: Stack(
         children: [
-          // 大图与白卡是**上下分栏**（2026-09-02），不是「白卡浮在大图上」：
-          // 大图占 heroHeight，白卡 Expanded 吃掉剩下的全部高度、正好从大图下沿接起
-          //（原来那两笔 spacerHeight / cardMinHeight 的账现在由 Column 自己算，算不错）。
-          // ⚠️ 别改回整页 SingleChildScrollView：那样白卡能被滑上来盖住大图，而大图是不滚的，
+          // 顶栏 / 图片框 / 白卡是**上下分栏**（2026-09-02），不是「白卡浮在大图上」：
+          // 白卡 Expanded 吃掉剩下的全部高度、正好从图片框下沿接起。
+          // ⚠️ 别改回整页 SingleChildScrollView：那样白卡能被滑上来盖住图片，而图片是不滚的，
           // 被盖住的部分就永远看不到 —— 产品要的「下面的文字不要挡住图片」正是这一条。
-          // 文字长了只滚白卡**内部**（见下面那个 SingleChildScrollView），大图一像素都盖不到。
+          // 文字长了只滚白卡**内部**（见下面那个 SingleChildScrollView）。
           Positioned.fill(
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                SizedBox(
-                  height: heroHeight,
-                  // 底色兜在外层：封顶时 contain 会在两侧留出空档，露出的是这层灰
-                  //（与小程序 `.detail-hero { background: #dfe3e9 }` 同色），不是页面的米色。
-                  child: ColoredBox(
-                    color: const Color(0xFFDFE3E9),
-                    // 2026-12-09：原图到之前先铺缩略图（列表交来的、已在缓存里）+「加载中」角标，
-                    // 原图解码完淡入盖上、角标撤掉；盒子大小不变。原图失败保留缩略图，角标改失败提示。
-                    // 缩略图一直垫在下面（不在原图到时撤掉）：原图有 500ms 淡入，撤早了中间会闪一下灰底。
-                    child: Stack(
-                      fit: StackFit.expand,
-                      children: [
-                        if (_thumbUrl.isNotEmpty)
-                          CachedNetworkImage(
-                            imageUrl: _thumbUrl,
-                            fit: BoxFit.contain,
-                            fadeInDuration: Duration.zero,
-                            placeholder: (context, url) => const SizedBox.expand(),
-                            errorWidget: (context, url, error) => const SizedBox.expand(),
-                          ),
-                        if (_imageUrl.isNotEmpty)
-                          CachedNetworkImage(
-                            imageUrl: _imageUrl,
-                            // ⚠️ 不能用 cover：盒子被 maxHeroHeight 压矮后比例不再等于图片比例，
-                            // cover 会放大填满再裁掉两边。contain 在没被压矮时与 cover 逐像素相同。
-                            fit: BoxFit.contain,
-                            placeholder: (context, url) => const SizedBox.expand(),
-                            errorWidget: (context, url, error) =>
-                                const SizedBox.expand(),
-                          ),
-                        if (!_heroLoaded)
-                          Positioned(
-                            left: 0,
-                            right: 0,
-                            bottom: 12,
-                            child: Center(
-                              child: _HeroLoadingBadge(
-                                label: _heroFailed ? l10n.galleryLoadFailed : l10n.galleryLoading,
-                                loading: !_heroFailed,
+                SizedBox(height: topInset),
+                // 2026-12-10 起不沉浸（同小程序第六轮）：图片在顶栏下面，普通深色标题
+                FigmaTopBar(title: l10n.galleryDetailTitle, showBack: true),
+                // 图片框：透明底，留白露页面米色（原来的灰底 #DFE3E9 随「封顶留边」一起撤掉）。
+                // 整块可点看大图，左右 / 上下留白处也算（同小程序 `.detail-spacer` 接点击）。
+                Semantics(
+                  button: true,
+                  label: l10n.galleryViewFullImage,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => TapGuard.run(this, 'preview', _previewHero),
+                    child: SizedBox(
+                      height: heroHeight,
+                      // 原图到之前先铺缩略图（列表交来的、已在缓存里）+ 正中转圈，原图解码完淡入盖上、转圈撤掉；
+                      // 原图失败保留缩略图，转圈换成下沿「原图加载失败」。两张都是 contain、同一个框，
+                      // 比例相同就逐像素重合；缩略图一直垫在下面（不在原图到时撤掉）：原图有 500ms 淡入，
+                      // 撤早了中间会闪一下底色。
+                      child: Stack(
+                        fit: StackFit.expand,
+                        children: [
+                          if (_thumbUrl.isNotEmpty)
+                            CachedNetworkImage(
+                              imageUrl: _thumbUrl,
+                              fit: BoxFit.contain,
+                              fadeInDuration: Duration.zero,
+                              placeholder: (context, url) =>
+                                  const SizedBox.expand(),
+                              errorWidget: (context, url, error) =>
+                                  const SizedBox.expand(),
+                            ),
+                          if (_imageUrl.isNotEmpty)
+                            CachedNetworkImage(
+                              imageUrl: _imageUrl,
+                              // 不裁不压（2026-12-09 第六轮）：横图宽满屏上下留白，长竖图高满框左右留白
+                              fit: BoxFit.contain,
+                              placeholder: (context, url) =>
+                                  const SizedBox.expand(),
+                              errorWidget: (context, url, error) =>
+                                  const SizedBox.expand(),
+                            ),
+                          if (!_heroLoaded && !heroFailed)
+                            Center(
+                              child: _HeroSpinner(semanticLabel: l10n.galleryLoading),
+                            ),
+                          if (!_heroLoaded && heroFailed)
+                            Positioned(
+                              left: 0,
+                              right: 0,
+                              bottom: 12,
+                              child: Center(
+                                child: _HeroFailedBadge(
+                                  label: l10n.galleryOriginalLoadFailed,
+                                ),
                               ),
                             ),
-                          ),
-                      ],
+                        ],
+                      ),
                     ),
                   ),
                 ),
                 // 白卡吃掉剩余高度（＝小程序 `.detail-body{min-height:100%}` + `.detail-card{flex:1}`）：
-                // 横图（图矮）时它一路铺到屏幕底部，底下不会露出一条页面米色。
+                // 底下不会露出一条页面米色。
                 Expanded(
-                  // 白卡不切圆角（2026-09-02 反馈）：大图与白卡是硬邻接的上下两栏，
-                  // 顶部两个圆角会在大图下沿两侧各露一小块页面米色，看着像没对齐。
+                  // 白卡不切圆角（2026-09-02 反馈）：与上面的图片框是硬邻接的上下两栏，
+                  // 圆角会在图片下沿两侧各露一小块页面米色，看着像没对齐。
                   child: ColoredBox(
                     color: Colors.white,
                     child: SingleChildScrollView(
@@ -540,36 +527,11 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
               ],
             ),
           ),
-          // 2026-12-09：比例还没定（缩略图没加载完就点进来 / 直接打开）时整块盖住、只转圈，
-          // 定了一次性亮出来——屏上看不到大图先按 3:4 撑高再缩回去（最多等 _kHeroPendingMax）。
-          // 顶栏写在它后面，返回键照常可点。
-          if (!_heroSized)
-            const Positioned.fill(
-              child: ColoredBox(
-                color: Color(0xFFF8F5EF),
-                child: Center(
-                  child: SizedBox(
-                    width: 30,
-                    height: 30,
-                    child: CircularProgressIndicator(
-                      strokeWidth: 3,
-                      color: Color(0xFFEB5F1B),
-                    ),
-                  ),
-                ),
-              ),
-            ),
-          // 顶栏压在大图上（沉浸式：只留返回键，标题白字会被浅色天空糊掉，索性不放标题）
-          Positioned(
-            top: MediaQuery.of(context).padding.top,
-            left: 0,
-            right: 0,
-            child: const FigmaTopBar(title: '', showBack: true),
-          ),
+          // 离底 20（小程序 2026-12-09 第二轮把本页按钮从 60rpx 挪到 40rpx ≈ 20px，App 本来就是 20，不用动）
           Positioned(
             left: 24,
             right: 24,
-            bottom: 20 + MediaQuery.of(context).padding.bottom,
+            bottom: 20 + bottomInset,
             child: FigmaPrimaryButton(
               label: l10n.galleryStartCast,
               loading: _projecting,
@@ -582,12 +544,44 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
   }
 }
 
-/// 大图下沿居中的「加载中 / 图片加载失败」角标（2026-12-09，同小程序 `.detail-hero-loading`）。
-class _HeroLoadingBadge extends StatelessWidget {
-  const _HeroLoadingBadge({required this.label, required this.loading});
+/// 原图到之前图片框正中的转圈（2026-12-09 第四轮，同小程序 `.detail-hero-loading`）：
+/// 36 圆形半透明底 + 18 白色转圈，去掉了原来的「加载中」文字。
+class _HeroSpinner extends StatelessWidget {
+  const _HeroSpinner({required this.semanticLabel});
+
+  final String semanticLabel;
+
+  @override
+  Widget build(BuildContext context) {
+    return Semantics(
+      label: semanticLabel,
+      child: Container(
+        width: 36,
+        height: 36,
+        alignment: Alignment.center,
+        decoration: const BoxDecoration(
+          color: Color(0x611E1D1B),
+          shape: BoxShape.circle,
+        ),
+        child: const SizedBox(
+          width: 18,
+          height: 18,
+          child: CircularProgressIndicator(
+            strokeWidth: 2,
+            color: Colors.white,
+            backgroundColor: Color(0x59FFFFFF),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// 原图加载失败：图片框下沿居中的一条提示，缩略图保留（同小程序 `.detail-hero-failed`）。
+class _HeroFailedBadge extends StatelessWidget {
+  const _HeroFailedBadge({required this.label});
 
   final String label;
-  final bool loading;
 
   @override
   Widget build(BuildContext context) {
@@ -597,22 +591,9 @@ class _HeroLoadingBadge extends StatelessWidget {
         color: const Color(0x731E1D1B),
         borderRadius: BorderRadius.circular(999),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
-        children: [
-          if (loading) ...[
-            const SizedBox(
-              width: 11,
-              height: 11,
-              child: CircularProgressIndicator(strokeWidth: 1.5, color: Colors.white),
-            ),
-            const SizedBox(width: 5),
-          ],
-          Text(
-            label,
-            style: const TextStyle(color: Colors.white, fontSize: 11, height: 1.45),
-          ),
-        ],
+      child: Text(
+        label,
+        style: const TextStyle(color: Colors.white, fontSize: 11, height: 1.45),
       ),
     );
   }

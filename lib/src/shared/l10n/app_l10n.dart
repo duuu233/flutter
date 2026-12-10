@@ -2410,6 +2410,15 @@ class AppL10n {
   );
   String get galleryLoadFailed =>
       _pick('图片加载失败', 'Failed to load the image.', '画像の読み込みに失敗しました');
+  // 图片详情（2026-12-10 同步小程序 2026-12-09）：顶栏不再沉浸、显示标题；原图失败的角标、点图看大图的读屏文案。
+  String get galleryDetailTitle => _pick('图片详情', 'Image Details', '画像の詳細');
+  String get galleryOriginalLoadFailed => _pick(
+    '原图加载失败',
+    'Failed to load the full image',
+    '元画像の読み込みに失敗しました',
+  );
+  String get galleryViewFullImage =>
+      _pick('查看大图', 'View full image', '画像を拡大表示');
   String get galleryPhotoGone => _pick(
     '图片不存在或已下架',
     'This image no longer exists.',

@@ -685,12 +685,17 @@ Logout / successful account deletion / session expiry
 20. **Cast picker order and gallery detail first frame.** (2026-12-09, mirrors the mini program)
     `showDevicePickerSheet` lists connected devices first (`pickerConnectedFirst`: BLE connected /
     Wi-Fi `online` in `WifiStatusStore`, stable within each group, nothing filtered) for both the
-    official gallery and AI casting. `OfficialGalleryDetailPage` receives `fallbackThumbUrl` and
-    `fallbackRatio` (width/height measured by the list) so the hero starts at its real aspect instead of
-    the 3:4 fallback; the hero stacks the cached thumbnail under the original with a 「加载中…」 badge
-    until the original decodes (failure keeps the thumbnail and shows `galleryLoadFailed`). Without a
-    ratio it measures the thumbnail (list cache or detail `imgThumb`) behind a page-colour spinner
-    overlay for up to 3 s. See `docs/history/2026-12/2026-12-09-picker-connected-first-gallery-detail-hero.md`.
+    official gallery and AI casting. See `docs/history/2026-12/2026-12-09-picker-connected-first-gallery-detail-hero.md`.
+    **Gallery detail layout since 2026-12-10** (mirrors the mini program's final 2026-12-09 version; the
+    morning's ratio-based first frame, `fallbackRatio` and the 3 s pending overlay are gone): non-immersive
+    `FigmaTopBar` titled `galleryDetailTitle`; the white card's top sits at 70% of the screen height
+    (`GalleryDetailHeroLayout`, floored so the card keeps 210 + bottom inset on short screens — App sizes
+    are dp, not rpx); the hero box spans top-bar bottom to card top, transparent, thumbnail (from the list or
+    detail `imgThumb`) under the original, both `BoxFit.contain` (never cropped); a centred spinner until
+    the original decodes, `galleryOriginalLoadFailed` badge on failure; tapping the box opens a full-screen
+    `InteractiveViewer` dialog (original, thumbnail fallback) under `TapGuard` key `preview`. The white
+    card still scrolls only internally (2026-09-02), unlike the mini program where it slides over the image.
+    See `docs/history/2026-12/2026-12-10-gallery-detail-contain-preview.md`.
 21. **Login / register pill fields adapt to narrow screens.** (2026-12-10) `AuthPillTextField` uses one
     icon–text gap for both pages (`iconGap` = 10; the per-page parameter and `registerIconGap` are
     gone). Below `compactBelowWidth` (320 pill width, roughly < 372dp screens) the paddings tighten
