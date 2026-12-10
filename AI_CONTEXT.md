@@ -688,9 +688,9 @@ Logout / successful account deletion / session expiry
     official gallery and AI casting. See `docs/history/2026-12/2026-12-09-picker-connected-first-gallery-detail-hero.md`.
     **Gallery detail layout since 2026-12-10** (mirrors the mini program's final 2026-12-09 version; the
     morning's ratio-based first frame, `fallbackRatio` and the 3 s pending overlay are gone): non-immersive
-    `FigmaTopBar` titled `galleryDetailTitle`; the white card's top sits at 70% of the screen height
-    (`GalleryDetailHeroLayout`, floored so the card keeps 210 + bottom inset on short screens — App sizes
-    are dp, not rpx); the hero box spans top-bar bottom to card top, transparent, thumbnail (from the list or
+    `FigmaTopBar` titled `galleryDetailTitle`; the white card's top sits at 70% of the screen height on
+    every screen (`GalleryDetailHeroLayout`; the user chose no short-screen floor, so on a 568-high
+    iPhone SE 1 the cast button overlaps the description's second line by ~13 and the card scrolls); the hero box spans top-bar bottom to card top, transparent, thumbnail (from the list or
     detail `imgThumb`) under the original, both `BoxFit.contain` (never cropped); a centred spinner until
     the original decodes, `galleryOriginalLoadFailed` badge on failure; tapping the box opens a full-screen
     `InteractiveViewer` dialog (original, thumbnail fallback) under `TapGuard` key `preview`. The white

@@ -20,64 +20,47 @@ void main() {
   };
 
   group('首屏版式', () {
-    test('高屏白卡上沿就是 70% 屏高（= 小程序 --hero-h: 70vh）', () {
-      for (final name in ['iPhone 13', '大屏安卓']) {
-        final (h, top, bottom) = devices[name]!;
-        expect(
-          GalleryDetailHeroLayout.cardTop(screenHeight: h, bottomInset: bottom),
-          closeTo(h * 0.7, 0.001),
-          reason: name,
-        );
-        expect(
-          GalleryDetailHeroLayout.heroHeight(
-            screenHeight: h,
-            topInset: top,
-            bottomInset: bottom,
-          ),
-          closeTo(h * 0.7 - top - 56, 0.001),
-          reason: '$name：图片框从顶栏下沿算起',
-        );
-      }
-    });
-
-    test('矮屏白卡至少留 210（App 是固定 dp，不像 rpx 跟着屏宽缩）', () {
-      for (final name in ['iPhone SE 2/3', 'iPhone SE 1']) {
-        final (h, _, bottom) = devices[name]!;
-        final cardTop = GalleryDetailHeroLayout.cardTop(
-          screenHeight: h,
-          bottomInset: bottom,
-        );
-        expect(cardTop, lessThan(h * 0.7), reason: name);
-        expect(h - bottom - cardTop, closeTo(210, 0.001), reason: name);
-      }
-    });
-
-    test('标题行 + 两行简介下沿到「开始投屏」顶 ≥ 12（同小程序第二轮判据）', () {
-      // 与页面写法同源：白卡上内边距 16、标题 / 收藏行 36、简介间距 11、14 号 × 1.6 行高两行；
-      // 按钮 56 高、离底 20 + 底部安全区。
-      const textBlock = 16 + 36 + 11 + 14 * 1.6 * 2;
+    test('所有屏白卡上沿都是 70% 屏高（= 小程序 --hero-h: 70vh，矮屏也一样）', () {
       for (final entry in devices.entries) {
-        final (h, _, bottom) = entry.value;
-        final cardTop = GalleryDetailHeroLayout.cardTop(
-          screenHeight: h,
-          bottomInset: bottom,
-        );
-        final buttonTop = h - bottom - 20 - 56;
+        final (h, top, _) = entry.value;
         expect(
-          buttonTop - (cardTop + textBlock),
-          greaterThanOrEqualTo(12),
+          GalleryDetailHeroLayout.cardTop(screenHeight: h),
+          closeTo(h * 0.7, 0.001),
           reason: entry.key,
         );
+        expect(
+          GalleryDetailHeroLayout.heroHeight(screenHeight: h, topInset: top),
+          closeTo(h * 0.7 - top - 56, 0.001),
+          reason: '${entry.key}：图片框从顶栏下沿算起',
+        );
       }
+    });
+
+    // 与页面写法同源：白卡上内边距 16、标题 / 收藏行 36、简介间距 11、14 号 × 1.6 行高两行；
+    // 按钮 56 高、离底 20 + 底部安全区。
+    const textBlock = 16 + 36 + 11 + 14 * 1.6 * 2;
+    double gap(String name) {
+      final (h, _, bottom) = devices[name]!;
+      final cardTop = GalleryDetailHeroLayout.cardTop(screenHeight: h);
+      final buttonTop = h - bottom - 20 - 56;
+      return buttonTop - (cardTop + textBlock);
+    }
+
+    test('标题行 + 两行简介下沿到「开始投屏」顶 ≥ 12（同小程序第二轮判据）', () {
+      for (final name in ['iPhone 13', 'iPhone SE 2/3', '大屏安卓']) {
+        expect(gap(name), greaterThanOrEqualTo(12), reason: name);
+      }
+    });
+
+    test('iPhone SE 1 按钮压住简介第二行约 13：用户 2026-12-10 定矮屏也按 70%，靠白卡内部上滑看全', () {
+      // App 是固定 dp，小程序 rpx 会随屏宽缩（小程序 SE 上仍有约 13px 间距），这是两端唯一的版式差。
+      // 改托底 / 比例前先找用户确认，不要为了让这条变绿悄悄加回「白卡至少 210」。
+      expect(gap('iPhone SE 1'), closeTo(-13.4, 0.1));
     });
 
     test('窗口极矮时图片框高度兜到 0，不出负数', () {
       expect(
-        GalleryDetailHeroLayout.heroHeight(
-          screenHeight: 100,
-          topInset: 0,
-          bottomInset: 0,
-        ),
+        GalleryDetailHeroLayout.heroHeight(screenHeight: 100, topInset: 0),
         0,
       );
     });

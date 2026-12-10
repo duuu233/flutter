@@ -25,8 +25,8 @@ import 'official_gallery_api.dart';
 /// 顶栏（返回 +「图片详情」深色标题，**不再沉浸**）→ **图片框**（顶栏下沿 ~ 白卡上沿、宽满屏、透明底，
 /// 留白露页面米色）→ 白卡（标题 + 收藏 + 简介）吃掉剩余高度，贴底浮着「开始投屏」。
 ///
-///   ① 白卡上沿固定在屏高的 70%（= 小程序 `--hero-h: 70vh`），不再按图片比例算盒子；
-///      矮屏上白卡至少留 [GalleryDetailHeroLayout.cardMinHeight]（App 独有，见那条常量）；
+///   ① 白卡上沿固定在屏高的 70%（= 小程序 `--hero-h: 70vh`），不再按图片比例算盒子；矮屏也一样
+///      （2026-12-10 用户要求与小程序一致，撤掉了同日先加的「矮屏白卡至少 210」托底，见 [GalleryDetailHeroLayout]）；
 ///   ② 原图与缩略图一律 [BoxFit.contain]，整张图等比缩进框里、上下左右居中——**不裁、不压**：
 ///      横图宽满屏上下留白，很长的竖图高满框左右留白。取代 08-13「盒子比例＝图片比例」、
 ///      09-01「封顶」与 12-09 上午「按列表比例首屏定版 + 定版前整块转圈」；
@@ -73,37 +73,25 @@ abstract final class GalleryDetailHeroLayout {
   /// 给按钮让出间距）。
   static const double heroFraction = 0.7;
 
-  /// 白卡最少留多高（App 独有的下限）：内边距 16 + 标题 / 收藏行 36 + 简介间距 11 + 两行 45
-  /// + 让开贴底「开始投屏」的 98 ≈ 206，取整 210；底部安全区另加。
-  ///
-  /// 小程序用 rpx，小屏上字号、按钮跟着屏宽一起缩，70vh 在 SE 上仍有约 13px 间距；App 是固定 dp，
-  /// 矮屏（≈ 700 以下）上 30% 屏高放不下标题 + 两行简介 + 按钮，所以在这里托底，白卡上沿取两者中更靠上的。
-  /// iPhone 13 / 大屏安卓仍是 70%，只有矮屏会让图片框矮一点。
-  static const double cardMinHeight = 210;
-
   /// [FigmaTopBar] 的定高。
   static const double topBarHeight = 56;
 
-  /// 白卡上沿离屏幕顶端的距离。
-  static double cardTop({
-    required double screenHeight,
-    required double bottomInset,
-  }) => math.min(
-    screenHeight * heroFraction,
-    screenHeight - bottomInset - cardMinHeight,
-  );
+  /// 白卡上沿离屏幕顶端的距离：所有屏都是屏高 × [heroFraction]，与小程序一致。
+  ///
+  /// ⚠️ 2026-12-10 同日先加过「矮屏白卡至少 210」的托底，用户要求矮屏也按 70% 后撤掉。代价：App 是固定 dp
+  /// （小程序 rpx 会跟着屏宽缩），iPhone SE 1（568 高）上「开始投屏」会压住简介第二行约 13，
+  /// 简介靠白卡内部上滑看全；SE 2/3（667）仍有约 16 间距。
+  static double cardTop({required double screenHeight}) =>
+      screenHeight * heroFraction;
 
   /// 图片框高度（顶栏下沿 ~ 白卡上沿）。窗口很矮（桌面端拖小、分屏）时差值会是负数，
   /// 负高度会让 SizedBox 直接断言崩掉，所以兜到 0。
   static double heroHeight({
     required double screenHeight,
     required double topInset,
-    required double bottomInset,
   }) => math.max(
     0.0,
-    cardTop(screenHeight: screenHeight, bottomInset: bottomInset) -
-        topInset -
-        topBarHeight,
+    cardTop(screenHeight: screenHeight) - topInset - topBarHeight,
   );
 }
 
@@ -389,7 +377,6 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
     final heroHeight = GalleryDetailHeroLayout.heroHeight(
       screenHeight: media.size.height,
       topInset: topInset,
-      bottomInset: bottomInset,
     );
 
     return Scaffold(
