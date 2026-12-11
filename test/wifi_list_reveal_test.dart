@@ -27,15 +27,17 @@ void main() {
   // 2026-11-30 起列表整理挪到 wifi_scan_list.dart 的 buildWifiScanList（带频段、手机当前 WiFi），每批经 _apply
   // 整理后再交给 _reveal，收尾按「当前该显示的」(_visible) 补齐：原「_reveal(_toList(all))」「_list = items」
   // 两处查询随之挪到新写法上，守的仍是「每批逐条亮出、不整批 setState」「收尾先清定时器再补齐」。
+  // 2026-12-11 去掉「查看更多」（只显示 2.4G）：_showMoreWifi、_visible 不再有，_apply 的截取终点挪到紧随其后的
+  // _reveal，收尾补齐回到「_list = items」，守的判据不变。
   test('每批交给逐条亮出，旧一轮作废，收尾补齐', () {
     expect(page, contains('_apply(all);'), reason: '每批不再整批 setState');
-    final apply = page.substring(page.indexOf('void _apply('), page.indexOf('void _showMoreWifi()'));
+    final apply = page.substring(page.indexOf('void _apply('), page.indexOf('void _reveal('));
     expect(apply, contains('_reveal(all);'), reason: '扫描中交给逐条亮出');
     expect(page, isNot(contains('setState(() => _list = buildWifiScanList(all))')));
     expect(page, contains('_scanSeq == seq'), reason: '重新搜索后旧一轮的批次 / 结果作废');
     expect(page, contains('Timer(_revealInterval, _revealNext)'));
     final tail = page.substring(page.indexOf('final items = buildWifiScanList(list, phoneSsid: _phoneSsid);'));
-    expect(tail.indexOf('_resetReveal();'), lessThan(tail.indexOf('_list = _visible(items);')),
+    expect(tail.indexOf('_resetReveal();'), lessThan(tail.indexOf('_list = items;')),
         reason: '结束时清掉定时器、没亮完的一次补齐');
     expect(page, contains('_revealTimer?.cancel();'));
   });

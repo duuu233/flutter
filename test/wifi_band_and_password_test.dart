@@ -11,10 +11,11 @@ import 'package:BoltStar/src/features/wifi/wifi_scan_list.dart';
 
 /// 选择 WiFi 页频段、手机当前 WiFi 与记住密码（2026-11-30，同小程序 `tests/wifi-band-and-password.test.js`）。
 ///
-///   ① 默认只列 2.4G（和没带信道、分不出频段的），5G 收起，列表末尾「查看更多」点开后接在后面（不加标识）；
-///      顶部手动输入入口下灰字「建议优先连接 2.4GHz Wi-Fi」；
+///   ① 只列 2.4G（和没带信道、分不出频段的）。11-30 起 5G 收在「查看更多」后面、手动输入入口下有灰字建议；
+///      2026-12-11（同小程序）改为只在 5G 的一律不显示、去掉「查看更多」与灰字建议，顶部恢复 2.4G 提示条
+///      「选择2.4GHz Wi-Fi网络为设备配网」——原「5G 收在后面 / 查看更多 / 建议文案」各条断言按新口径改写；
 ///   ② 双频合一：同名既在 2.4G 信道又在 5G 信道扫到 → 标「双频」，算 2.4G、信号取 2.4G 那路；
-///   ③ 手机当前连接的 WiFi：进页申请定位、授权了才读名称，在列表里置顶并标「当前连接」（5G 的在 5G 部分置顶），
+///   ③ 手机当前连接的 WiFi：进页申请定位、授权了才读名称，在列表里置顶并标「当前连接」（只有 5G 的不显示），
 ///      名称不自动填进账号密码页；
 ///   ④ 记住密码：配网成功才记，账号密码页名称对上就带出，自动带出的随名称换、手输的不动。
 ///
@@ -34,17 +35,19 @@ void main() {
       BlufiWifi(ssid: '  ', rssi: -20, channel: 1), // 隐藏网络不列
     ];
 
-    test('频段：非 5G 在前按信号排，5G 收在后面；双频合一信号取 2.4G 那路', () {
+    test('频段：只列 2.4G 与分不出频段的，按信号排，只在 5G 的不显示；双频合一信号取 2.4G 那路', () {
       final list = buildWifiScanList(scan);
-      expect(rows(list), ['Office|g24', 'Home|dual', 'Legacy|unknown', 'Cafe_5G|g5', 'Far_5G|g5']);
+      expect(rows(list), ['Office|g24', 'Home|dual', 'Legacy|unknown']);
       expect(list.firstWhere((e) => e.ssid == 'Home').rssi, -58);
-      expect(list.where((e) => e.folded).length, 2, reason: '收起 2 个 5G，「查看更多」');
+      expect(list.any((e) => e.band == WifiBand.g5), isFalse, reason: '原「收起 2 个 5G」改为 5G 不出现');
+      expect(buildWifiScanList(const [BlufiWifi(ssid: 'Only_5G', rssi: -40, channel: 36)]), isEmpty,
+          reason: '只扫到 5G：列表为空');
     });
 
-    test('手机当前连接：置顶并标注；单独名称的 5G 只在 5G 部分置顶', () {
+    test('手机当前连接：置顶并标注；连的是只有 5G 的不显示', () {
       expect(rows(buildWifiScanList(scan, phoneSsid: 'Legacy')).first, 'Legacy|unknown|当前');
-      expect(rows(buildWifiScanList(scan, phoneSsid: 'Far_5G')),
-          ['Office|g24', 'Home|dual', 'Legacy|unknown', 'Far_5G|g5|当前', 'Cafe_5G|g5']);
+      expect(rows(buildWifiScanList(scan, phoneSsid: 'Far_5G')), ['Office|g24', 'Home|dual', 'Legacy|unknown'],
+          reason: '原「单独名称的 5G 在 5G 部分置顶」改为不显示，也不提到前面');
       expect(buildWifiScanList(scan).any((e) => e.current), isFalse, reason: '取不到手机 WiFi 时不标');
     });
 
@@ -102,24 +105,29 @@ void main() {
     final provision = read('lib/src/features/wifi/wifi_provision.dart');
     final l10n = read('lib/src/features/wifi/wifi_l10n.dart');
 
-    test('选择WiFi页：建议文案、标签、查看更多、手机当前 WiFi', () {
+    test('选择WiFi页：顶部 2.4G 提示条、标签、没有查看更多、手机当前 WiFi', () {
+      // 2026-12-11：原「手动输入入口下有频段建议、不可点」改为顶部提示条在手动输入入口与列表卡片之上（不可点）；
+      // 原「有查看更多、重新搜索收起 5G」改为页面上没有展开入口
+      final tip = page.indexOf('WifiTipRow(text: l10n.wifiChoose24G)');
       final hint = page.indexOf('l10n.wifiManualHint');
-      final band = page.indexOf('l10n.wifiBandHint');
-      expect(band, greaterThan(hint), reason: '频段建议紧跟手动输入入口');
-      expect(band, lessThan(page.indexOf('FigmaGlassCard(')), reason: '在列表卡片之上');
-      expect(page.substring(hint, band), isNot(contains('GestureDetector')), reason: '频段建议不可点');
+      expect(tip, greaterThan(-1), reason: '顶部有 2.4G 提示条');
+      expect(tip, lessThan(hint), reason: '在手动输入入口之上');
+      expect(tip, lessThan(page.indexOf('FigmaGlassCard(')), reason: '在列表卡片之上');
+      expect(page.substring(page.indexOf('const SizedBox(height: 16)'), tip), isNot(contains('GestureDetector')),
+          reason: '提示条不可点');
+      expect(page, isNot(contains('wifiBandHint')), reason: '灰字建议去掉');
       expect(page, contains('if (_list[i].band == WifiBand.dual)'));
       expect(page, contains('if (_list[i].current)'));
-      expect(page, isNot(contains('WifiBand.g5)')), reason: '展开的 5G 不加标识');
-      expect(page, contains('if (_moreCount > 0 && !_showMore)'));
-      expect(page, contains('onTap: _showMoreWifi'));
+      expect(page, isNot(contains('WifiBand.g5)')), reason: '5G 不加标识');
+      expect(page, isNot(contains('_showMore')), reason: '没有「查看更多」');
+      expect(page, isNot(contains('wifiShowMore')));
       expect(page, contains('PhoneWifi.currentSsid()'));
-      expect(page.substring(page.indexOf('Future<void> _scan()')), contains('_showMore = false;'),
-          reason: '重新搜索收起 5G');
-      expect(l10n, contains("'建议优先连接 2.4GHz Wi-Fi'"));
+      expect(l10n, contains("'选择2.4GHz Wi-Fi网络为设备配网'"));
+      expect(l10n, contains("'设备附近没有搜到2.4G WiFi，请重新搜索或手动输入WiFi名称'"), reason: '列表为空提示写 2.4G');
+      expect(l10n, isNot(contains('建议优先连接')));
       expect(l10n, contains("pick('双频'"));
       expect(l10n, contains("pick('当前连接'"));
-      expect(l10n, contains("pick('查看更多'"));
+      expect(l10n, isNot(contains("pick('查看更多'")));
     });
 
     test('账号密码页带出记住的密码、不自动填名称；配网成功才记', () {

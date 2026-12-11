@@ -5,7 +5,7 @@ enum WifiBand {
   /// 只在 2.4G 信道（1~14）扫到。
   g24,
 
-  /// 只在 5G 信道（≥32）扫到：默认收起，「查看更多」才显示。
+  /// 只在 5G 信道（≥32）扫到：不显示（2026-12-11 起只显示 2.4G，同小程序；原「查看更多」展开去掉）。
   g5,
 
   /// 同名 2.4G、5G 都扫到：双频合一，算 2.4G。
@@ -25,9 +25,6 @@ class WifiScanItem {
 
   /// 手机当前连接的 WiFi。
   final bool current;
-
-  /// 默认收起（只在 5G）。
-  bool get folded => band == WifiBand.g5;
 }
 
 /// 信道 → 频段：1~14 为 2.4G、≥32 为 5G，没带信道或认不出为 unknown。
@@ -41,7 +38,8 @@ WifiBand wifiBandOf(int? channel) {
 
 /// 设备回的列表整理成页面数据（同小程序 toWifiList）：去掉名称为空的隐藏网络，同名合成一行。
 ///   · 同名同频段取信号强的；2.4G、5G 都有为双频合一，信号取 2.4G 那路；[phoneSsid] 对上的标 current；
-///   · 排序：非 5G 在前、5G 在后（5G 默认收起）；各自部分里手机当前连接的置顶，其余信号强的在前。
+///   · 只在 5G 的（[WifiBand.g5]）不显示（2026-12-11），双频合一与分不出频段的照常显示；
+///   · 排序：手机当前连接的置顶，其余信号强的在前。
 List<WifiScanItem> buildWifiScanList(List<BlufiWifi> list, {String phoneSsid = ''}) {
   final groups = <String, Map<WifiBand, int>>{};
   for (final item in list) {
@@ -66,21 +64,14 @@ List<WifiScanItem> buildWifiScanList(List<BlufiWifi> list, {String phoneSsid = '
     } else if (has24) {
       band = WifiBand.g24;
     } else if (has5 && !group.containsKey(WifiBand.unknown)) {
-      band = WifiBand.g5;
+      return; // 只在 5G：不显示
     } else {
       band = WifiBand.unknown;
     }
-    final rssi = switch (band) {
-      WifiBand.g5 => group[WifiBand.g5]!,
-      WifiBand.unknown => group[WifiBand.unknown]!,
-      WifiBand.g24 || WifiBand.dual => group[WifiBand.g24]!,
-    };
+    final rssi = band == WifiBand.unknown ? group[WifiBand.unknown]! : group[WifiBand.g24]!;
     items.add(WifiScanItem(ssid, rssi, band: band, current: phoneSsid.isNotEmpty && ssid == phoneSsid));
   });
   items.sort((a, b) {
-    if (a.folded != b.folded) {
-      return a.folded ? 1 : -1;
-    }
     if (a.current != b.current) {
       return a.current ? -1 : 1;
     }

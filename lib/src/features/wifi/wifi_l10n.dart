@@ -31,29 +31,21 @@ extension WifiL10n on AppL10n {
 
   // ── 选择 WiFi 页 ──
   String get wifiListTitle => pick('选择WiFi', 'Choose Wi-Fi', 'Wi-Fiを選択');
-  String get wifiOnly24G => pick(
-    '设备仅支持 2.4G WiFi 配网',
-    'The device only supports 2.4 GHz Wi-Fi',
-    'デバイスは2.4GHzのWi-Fiのみ対応しています',
+  /// 顶部 2.4G 提示条（2026-12-11 恢复，同小程序 .wifi-tip）：原「设备仅支持 2.4G WiFi 配网」，文案按产品改为这句。
+  String get wifiChoose24G => pick(
+    '选择2.4GHz Wi-Fi网络为设备配网',
+    'Choose a 2.4 GHz Wi-Fi network to set up the device',
+    'デバイスの設定には2.4GHzのWi-Fiネットワークを選択してください',
   );
   String get wifiManualHint => pick(
     '若搜索不到您的wifi，请手动输入',
     "Can't find your Wi-Fi? Enter it manually",
     'Wi-Fiが見つからない場合は手動で入力してください',
   );
-  // 2026-11-05 去掉 2.4G 限制（同小程序）：标题与搜不到提示不再写 2.4G
-  /// 手动输入入口下的频段建议（2026-11-30，同小程序 .wifi-band-hint）。
-  String get wifiBandHint => pick(
-    '建议优先连接 2.4GHz Wi-Fi',
-    'We recommend connecting to 2.4 GHz Wi-Fi',
-    '2.4GHzのWi-Fiへの接続をおすすめします',
-  );
   String get wifiListHead => pick('设备附近的WiFi', 'Wi-Fi near the device', 'デバイス付近のWi-Fi');
   /// 名称后的标签（2026-11-30）：同名 2.4G / 5G 都扫到 = 双频合一；手机当前连接的 WiFi。
   String get wifiTagDualBand => pick('双频', 'Dual-band', 'デュアルバンド');
   String get wifiTagConnected => pick('当前连接', 'Connected', '接続中');
-  /// 列表末尾展开收起的 5G（2026-11-30）。
-  String get wifiShowMore => pick('查看更多', 'Show more', 'もっと見る');
   String get wifiRescan => pick('重新搜索', 'Search again', '再検索');
   String get wifiConnectingDevice => pick('正在连接设备...', 'Connecting to device...', 'デバイスに接続中...');
   String get wifiSearchingNetwork => pick('正在搜索网络...', 'Searching for networks...', 'ネットワークを検索中...');
@@ -83,10 +75,11 @@ extension WifiL10n on AppL10n {
     'The device returned no Wi-Fi list. Search again or enter the Wi-Fi name manually.',
     'デバイスからWi-Fi一覧が返されませんでした。再検索するか、Wi-Fi名を手動で入力してください',
   );
+  /// 列表为空（2026-12-11 只显示 2.4G 后写回 2.4G：只扫到 5G 时列表同样为空）。
   String get wifiScanNo24G => pick(
-    '设备附近没有搜到WiFi，请重新搜索或手动输入WiFi名称',
-    'No Wi-Fi found near the device. Search again or enter the name manually.',
-    'デバイス付近にWi-Fiが見つかりません。再検索するか、手動で入力してください',
+    '设备附近没有搜到2.4G WiFi，请重新搜索或手动输入WiFi名称',
+    'No 2.4 GHz Wi-Fi found near the device. Search again or enter the name manually.',
+    'デバイス付近に2.4GHzのWi-Fiが見つかりません。再検索するか、手動で入力してください',
   );
 
   // ── WiFi 账号密码页 ──

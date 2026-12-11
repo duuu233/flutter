@@ -23,13 +23,14 @@ import 'wifi_glyphs.dart';
 ///   → 显示列表（名称 + 信号格）→ 点一行即带名称进账号密码页 → 配网状态页下发参数。
 ///
 ///   · 列表来自设备扫描，不用手机扫：iOS 拿不到附近列表、手机扫到的也不一定是设备那边收得到的；
-///     本设备是双频芯片，按设备回的信道分频段（频段过滤 10-28 取消、10-29 恢复、11-05 再次取消）。
-///     2026-11-30 起（同小程序）默认只显示 2.4G，5G 收起：列表末尾「查看更多」点开后接在 2.4G 后面（不加标识）；
-///     没带信道的（乐鑫标准格式）分不出频段，照常显示；顶部手动输入入口下加灰字「建议优先连接 2.4GHz Wi-Fi」；
+///     本设备是双频芯片，按设备回的信道分频段（频段过滤 10-28 取消、10-29 恢复、11-05 再次取消；11-30 改为默认只显示
+///     2.4G、「查看更多」展开 5G）。2026-12-11 起（同小程序）只显示 2.4G，只在 5G 的不显示（去掉「查看更多」）；
+///     没带信道的（乐鑫标准格式）分不出频段，照常显示；顶部恢复 2.4G 提示条「选择2.4GHz Wi-Fi网络为设备配网」，
+///     11-30 加的灰字「建议优先连接 2.4GHz Wi-Fi」去掉；
 ///   · 双频合一（2026-11-30）：同名设备既在 2.4G 信道又在 5G 信道扫到 → 名称后标「双频」，算 2.4G、信号取 2.4G 那路；
 ///     设备只扫到其中一路时分辨不出；
 ///   · 手机当前连接的 WiFi（2026-11-30，[PhoneWifi]）：进页时申请定位（拒绝就不标），在列表里就置顶并标「当前连接」
-///     （5G 的在展开后的 5G 部分置顶），晚到也会重排；名称不自动填进账号密码页（产品要求）；
+///     （只有 5G 的不在列表里），晚到也会重排；名称不自动填进账号密码页（产品要求）；
 ///   · 搜一个显示一个（2026-11-11，仿搜索设备页，同小程序）：设备每回一批，没显示过的按信号从强到弱逐条亮出
 ///     （间隔 [_revealInterval]，新行淡入）；头部「正在搜索网络...」只在一条都还没有时显示，列表出来后头部即换成
 ///     「重新搜索」（可随时重搜，旧一轮结果作废）；后台照旧收后续批次，最后一批后再等 5 秒才算结束，不再挂着转圈；
@@ -61,19 +62,13 @@ class _WifiListPageState extends State<WifiListPage> {
   /// 每轮搜索一个序号：列表出来后可随时重新搜索，旧一轮之后回来的批次 / 结果一律作废。
   int _scanSeq = 0;
 
-  /// 设备回的累计原始列表：手机 WiFi 名称晚到、点「查看更多」时据此重排；新一轮搜索清空。
+  /// 设备回的累计原始列表：手机 WiFi 名称晚到时据此重排；新一轮搜索清空。
   List<BlufiWifi>? _raw;
-
-  /// 最新整理好的完整列表（含收起的 5G）。
-  List<WifiScanItem> _all = const [];
-
-  /// 已点「查看更多」：本轮搜索 5G 一起显示，重新搜索时收起。
-  bool _showMore = false;
 
   /// 手机当前连接的 WiFi 名称，取不到为空。
   String _phoneSsid = '';
 
-  /// 逐条亮出：当前该显示的列表（未展开时不含 5G）、已亮出的名称、下一拍定时器。
+  /// 逐条亮出：最新整理好的列表、已亮出的名称、下一拍定时器。
   List<WifiScanItem> _revealAll = const [];
   final Set<String> _revealShown = <String>{};
   Timer? _revealTimer;
@@ -110,14 +105,7 @@ class _WifiListPageState extends State<WifiListPage> {
     super.dispose();
   }
 
-  /// 当前该显示的：未展开时去掉 5G。
-  List<WifiScanItem> _visible(List<WifiScanItem> all) =>
-      _showMore ? all : all.where((item) => !item.folded).toList();
-
-  /// 收起的 5G 条数：> 0 且未展开时列表末尾显示「查看更多」。
-  int get _moreCount => _all.where((item) => item.folded).length;
-
-  /// 设备回的累计列表（或手机 WiFi 名称、展开状态变了）重新整理后上屏：扫描中交给逐条亮出，扫描结束后整表刷新。
+  /// 设备回的累计列表（或手机 WiFi 名称变了）重新整理后上屏：扫描中交给逐条亮出，扫描结束后整表刷新。
   void _apply(List<BlufiWifi> raw) {
     _raw = raw;
     final all = buildWifiScanList(raw, phoneSsid: _phoneSsid);
@@ -125,34 +113,13 @@ class _WifiListPageState extends State<WifiListPage> {
       _reveal(all);
       return;
     }
-    setState(() {
-      _all = all;
-      _list = _visible(all);
-    });
+    setState(() => _list = all);
   }
 
-  /// 查看更多：收起的 5G 接在后面显示（扫描中一次亮出已收到的，之后新来的照常逐条亮出）。
-  void _showMoreWifi() {
-    if (_showMore) {
-      return;
-    }
-    _showMore = true;
-    if (_scanning) {
-      _revealShown.addAll(_all.where((item) => item.folded).map((item) => item.ssid));
-    }
-    final raw = _raw;
-    if (raw != null) {
-      _apply(raw);
-    } else {
-      setState(() {});
-    }
-  }
-
-  /// 搜一个显示一个：[all] 是最新整理好的完整列表（去重、分频段、排序），只逐条亮出当前该显示的部分（未展开时不含 5G）。
+  /// 搜一个显示一个：[all] 是最新整理好的列表（去重、只留 2.4G 与分不出频段的、排序）。
   /// 已亮出的跟着刷新信号与位置，没亮出的立即亮一条（定时器空闲时），其余每隔 [_revealInterval] 按顺序再亮一条。
   void _reveal(List<WifiScanItem> all) {
-    _all = all;
-    _revealAll = _visible(all);
+    _revealAll = all;
     if (_revealTimer != null) {
       _renderRevealed();
       return;
@@ -220,8 +187,6 @@ class _WifiListPageState extends State<WifiListPage> {
       _tip = '';
       _list = const [];
       _raw = null;
-      _all = const [];
-      _showMore = false;
     });
     BlufiSession session;
     try {
@@ -293,14 +258,13 @@ class _WifiListPageState extends State<WifiListPage> {
     }
     final items = buildWifiScanList(list, phoneSsid: _phoneSsid);
     debugPrint('[WiFi列表] 设备返回 ${list.length} 条（$batches 批），整理后 ${items.length} 个网络'
-        '（5G ${items.where((item) => item.folded).length} 个），含收尾等待共 ${watch.elapsedMilliseconds}ms');
-    // 收尾：还没逐条亮出的一次补齐（最后一批后已等 5 秒，正常早已亮完）；只扫到 5G 时默认列表为空，不出「没有搜到」
+        '（只在 5G 的不显示），含收尾等待共 ${watch.elapsedMilliseconds}ms');
+    // 收尾：还没逐条亮出的一次补齐（最后一批后已等 5 秒，正常早已亮完）；只扫到 5G 时列表为空，提示没有 2.4G
     _resetReveal();
     setState(() {
       _scanning = false;
       _raw = list;
-      _all = items;
-      _list = _visible(items);
+      _list = items;
       _tip = items.isEmpty ? l10n.wifiScanNo24G : '';
     });
   }
@@ -320,27 +284,20 @@ class _WifiListPageState extends State<WifiListPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 16),
-          // 顶部「设备仅支持 2.4G WiFi 配网」提示条：10-27 去掉、10-29 恢复，2026-11-05 再次去掉（同小程序）
+          // 顶部 2.4G 提示条：10-27 去掉、10-29 恢复、11-05 再次去掉，2026-12-11 恢复（同小程序 .wifi-tip），
+          // 文案按产品改为「选择2.4GHz Wi-Fi网络为设备配网」；11-30 加在手动输入入口下的灰字建议同日去掉
+          WifiTipRow(text: l10n.wifiChoose24G),
           // 搜不到时的手动入口：灰字，点击进账号密码页手动填名称
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: () => _goConfig(''),
             child: Padding(
-              padding: const EdgeInsets.fromLTRB(0, 10, 0, 3),
+              padding: const EdgeInsets.symmetric(vertical: 10),
               child: Text(
                 l10n.wifiManualHint,
                 textAlign: TextAlign.center,
                 style: const TextStyle(color: Color(0xFF8B9098), fontSize: 13),
               ),
-            ),
-          ),
-          // 频段建议（2026-11-30 产品要求，同小程序 .wifi-band-hint）：紧跟手动输入入口下方，同样灰字，不可点
-          Padding(
-            padding: const EdgeInsets.only(bottom: 10),
-            child: Text(
-              l10n.wifiBandHint,
-              textAlign: TextAlign.center,
-              style: const TextStyle(color: Color(0xFF8B9098), fontSize: 13),
             ),
           ),
           FigmaGlassCard(
@@ -447,7 +404,7 @@ class _WifiListPageState extends State<WifiListPage> {
                                           style: const TextStyle(color: Color(0xFF2A2D32), fontSize: 15),
                                         ),
                                       ),
-                                      // 双频合一橙色、当前连接绿色；展开的 5G 不加标识（同小程序）
+                                      // 双频合一橙色、当前连接绿色（同小程序）
                                       if (_list[i].band == WifiBand.dual)
                                         _WifiTag(text: l10n.wifiTagDualBand, color: const Color(0xFFFF6421)),
                                       if (_list[i].current)
@@ -464,27 +421,6 @@ class _WifiListPageState extends State<WifiListPage> {
                           ),
                         ),
                       ],
-                    ),
-                  ),
-                // 查看更多（2026-11-30，同小程序 .wifi-more）：有收起的 5G 且未展开时显示在列表末尾，
-                // 点开后 5G 接在后面，本轮不再收起
-                if (_moreCount > 0 && !_showMore)
-                  GestureDetector(
-                    behavior: HitTestBehavior.opaque,
-                    onTap: _showMoreWifi,
-                    child: Padding(
-                      padding: const EdgeInsets.only(top: 12, bottom: 4),
-                      child: Row(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        children: [
-                          Text(
-                            l10n.wifiShowMore,
-                            style: const TextStyle(color: Color(0xFF5C6470), fontSize: 13),
-                          ),
-                          const SizedBox(width: 2),
-                          const Icon(Icons.keyboard_arrow_down_rounded, size: 16, color: Color(0xFF5C6470)),
-                        ],
-                      ),
                     ),
                   ),
                 // 手动输入：橙字居中，列表下方；列表出来即显示（2026-11-11）
@@ -559,7 +495,7 @@ class _WifiRowFadeIn extends StatelessWidget {
   }
 }
 
-/// 「i 设备仅支持 2.4G WiFi 配网」提示行（选择 WiFi / 账号密码两页共用）。
+/// 「i + 文案」橙色提示行（选择 WiFi 页顶部的 2.4G 提示条；账号密码页 11-05 起不再用）。
 class WifiTipRow extends StatelessWidget {
   const WifiTipRow({super.key, required this.text});
 
