@@ -10,10 +10,10 @@ import '../../wifi/wifi_l10n.dart';
 import '../../wifi/wifi_status.dart';
 import '../../wifi/wifi_widgets.dart';
 
-/// 「我的设备」的 WiFi版 / 蓝牙版 Tab。路由参数用它指定进页默认停在哪个 Tab（2026-11-12 同小程序 `list?tab=`）。
-enum MyDevicesTab { wifi, ble }
-
 /// 我的设备列表页面，对应 UI 稿「我的设备」。
+///
+/// 2026-12-11（同小程序）：不再区分 WiFi版 / 蓝牙版（去掉 2026-11-06 起的 Tab），所有设备一个列表，
+/// 在线的在上面——顺序由上层排好（见 `devices_page.dart` 的 `_sortedDevices`），本页按传入顺序渲染。
 ///
 /// 设备的连接/断开、重命名均为本地伪逻辑（演示用），接入真实蓝牙能力时把
 /// [_toggleConnection] / [_rename] 内部替换为实际接口调用即可。
@@ -33,15 +33,9 @@ class MyDevicesPage extends StatefulWidget {
     this.promotedDeviceId = '',
     this.onWifiCast,
     this.onWifiSlideshow,
-    this.initialTab,
   });
 
   final List<MyDeviceOverview>? devices;
-
-  /// 进页默认 Tab（2026-11-12 同小程序）：首页点 WiFi 版设备卡传 [MyDevicesTab.wifi]、蓝牙版传 [MyDevicesTab.ble]，
-  /// 按「用户选过」处理——两类都有时列表刷新不被默认规则改掉；只有一类时以实际有的为准（2026-12-04，Tab 此时不显示）。
-  /// 为空（六宫格「我的设备」、我的页入口）按 [_MyDevicesPageState._defaultWifiTab]。
-  final MyDevicesTab? initialTab;
 
   /// WiFi 版卡片的「投屏」「轮播设置」（同步小程序 main-wifi；V1.4 更新说明 1.5：原「刷新状态」改为「轮播设置」，
   /// 状态随进页、状态推送与长连接重连自动重查）。
@@ -130,49 +124,6 @@ class _MyDevicesPageState extends State<MyDevicesPage> {
   /// 设备列表滚动位置：新连上的设备排到第一张时要平滑滚回顶部（对齐小程序 2026-11-02）。
   final ScrollController _scroll = ScrollController();
 
-  /// 当前 Tab（2026-11-06 同小程序）：true = WiFi版，false = 蓝牙版。每次构建按 [_resolveWifiTab] 定。
-  bool _wifiTab = true;
-
-  /// 用户选过的 Tab（点过 Tab 或首页设备卡带进来；null = 没选过，不持久化）。只剩一类时让位给那一类，又有两类时恢复。
-  bool? _chosenWifiTab;
-
-  /// 默认 Tab：WiFi 版在前（同原分组顺序）；WiFi 版没有设备而蓝牙版有，就落到蓝牙版；两类都没有落在 WiFi 版（显示空态 + 添加）。
-  bool _defaultWifiTab(int wifiCount, int bleCount) => wifiCount > 0 || bleCount == 0;
-
-  /// 显示哪一类（2026-12-04 同小程序 `resolveDeviceTab`）：两类都有（显示 Tab）时按用户选过的、没选过按默认规则；
-  /// 只有一类时就是那一类（不显示 Tab，选过的另一类也不停在看不到切换入口的空 Tab）；都没有按选过的 / 默认规则，只决定空态。
-  bool _resolveWifiTab(int wifiCount, int bleCount) {
-    if (wifiCount > 0 && bleCount == 0) {
-      return true;
-    }
-    if (bleCount > 0 && wifiCount == 0) {
-      return false;
-    }
-    return _chosenWifiTab ?? _defaultWifiTab(wifiCount, bleCount);
-  }
-
-  @override
-  void initState() {
-    super.initState();
-    final tab = widget.initialTab;
-    if (tab != null) {
-      _wifiTab = tab == MyDevicesTab.wifi;
-      _chosenWifiTab = _wifiTab;
-    }
-  }
-
-  void _switchTab(bool wifi) {
-    _chosenWifiTab = wifi;
-    if (wifi == _wifiTab) {
-      return;
-    }
-    setState(() => _wifiTab = wifi);
-    // 切过去回到列表顶部（与投屏记录页一样点击即切，本地按类型过滤，不重新请求）
-    if (_scroll.hasClients) {
-      _scroll.jumpTo(0);
-    }
-  }
-
   @override
   void didUpdateWidget(MyDevicesPage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -204,11 +155,6 @@ class _MyDevicesPageState extends State<MyDevicesPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
-    final wifiCount = _devices.where((device) => device.wifi).length;
-    final bleCount = _devices.length - wifiCount;
-    _wifiTab = _resolveWifiTab(wifiCount, bleCount);
-    // 同时有 WiFi 版和蓝牙版才显示 Tab 切换（2026-12-04 同小程序 showDeviceTabs）；只有一类时直接列出那一类，都没有显示空态
-    final showTabs = wifiCount > 0 && bleCount > 0;
     final failed = _devices.isEmpty && widget.loadError;
     return FigmaScreen(
       title: l10n.devMyDevicesTitle,
@@ -217,26 +163,15 @@ class _MyDevicesPageState extends State<MyDevicesPage> {
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 20),
-          // WiFi 版 / 蓝牙版改为 Tab 切换（2026-11-06 同小程序，样式与交互同投屏记录页的胶囊 Tab：白底 + 滑动橙色指示器，点击即切），
-          // 取代 2026-10-27 的上下分组标题。添加按钮常驻（原只在有设备时显示），单独一行右对齐，Tab 在下一行占满宽度。
-          if (!widget.loading && !failed) ...[
+          // 添加按钮常驻、单独一行右对齐（2026-11-06 起）；2026-12-11 去掉 WiFi版 / 蓝牙版 Tab 后下面直接是设备列表。
+          if (!widget.loading && !failed)
             Align(
               alignment: Alignment.centerRight,
               child: _AddDeviceButton(onTap: widget.onAddDevice),
             ),
-            if (showTabs) ...[
-              const SizedBox(height: 12),
-              _DeviceTypeTabs(
-                wifi: _wifiTab,
-                wifiLabel: l10n.wifiBadge,
-                bleLabel: l10n.bleBadge,
-                onChanged: _switchTab,
-              ),
-            ],
-          ],
           const SizedBox(height: 12),
           Expanded(
-            // 三分支互斥链（loading 优先）：加载中 → 失败重试 → 当前 Tab 的设备列表 / 空态。
+            // 三分支互斥链（loading 优先）：加载中 → 失败重试 → 设备列表 / 空态。
             // 失败且无本地数据时显示「加载失败 + 重试」——断网时不能误显示「暂无设备」。
             child: widget.loading
                 ? const PageLoading()
@@ -248,12 +183,12 @@ class _MyDevicesPageState extends State<MyDevicesPage> {
                     // 下拉刷新：此前数据只在进页时刷新，无手动恢复手段。
                     onRefresh: () async => widget.onRefresh?.call(),
                     color: const Color(0xFFEB5F1B),
-                    // 组内仍按上层排好的顺序（已连接 → 最近绑定 → 接口原序）。
+                    // 按上层排好的顺序（蓝牙已连接 → WiFi 在线 → 最近绑定 → 接口原序）。
                     child: ListView(
                       controller: _scroll,
                       padding: const EdgeInsets.only(bottom: 12),
                       physics: const AlwaysScrollableScrollPhysics(),
-                      children: _tabCards(context, _wifiTab ? wifiCount : bleCount),
+                      children: _deviceCards(context),
                     ),
                   ),
           ),
@@ -262,11 +197,10 @@ class _MyDevicesPageState extends State<MyDevicesPage> {
     );
   }
 
-  List<Widget> _tabCards(BuildContext context, int count) {
+  List<Widget> _deviceCards(BuildContext context) {
     final l10n = AppL10n.of(context);
-    // 没有设备：默认设备图 + 右下角加号，整块点击进搜索设备页。2026-12-04 起只有一类时直接显示那一类，
-    // 空态只在一台设备都没有时出现（此时不显示 Tab），标题改为「暂无设备」（同小程序）
-    if (count == 0) {
+    // 没有设备：默认设备图 + 右下角加号，整块点击进搜索设备页，标题「暂无设备」
+    if (_devices.isEmpty) {
       return [
         _EmptyTab(
           title: l10n.devEmptyTitle,
@@ -280,46 +214,42 @@ class _MyDevicesPageState extends State<MyDevicesPage> {
       Padding(
         padding: const EdgeInsets.only(top: 6, bottom: 0),
         child: Text(
-          l10n.devTotalDevices(count),
+          l10n.devTotalDevices(_devices.length),
           style: const TextStyle(color: Color(0xFF777E88), fontSize: 12, height: 1),
         ),
       ),
     ];
-    if (_wifiTab) {
-      for (final device in _devices.where((device) => device.wifi)) {
-        children
-          ..add(const SizedBox(height: 12))
-          ..add(
-            _WifiDeviceCard(
-              key: ValueKey('wifi-card-${device.id}'),
-              device: device,
-              onOpenDetail: () => widget.onOpenDetail?.call(device.id),
-              onRename: () => _rename(device),
-              onCast: () => widget.onWifiCast?.call(device.id),
-              onSlideshow: () => widget.onWifiSlideshow?.call(device.id),
-            ),
-          );
-      }
-      return children;
-    }
-    for (final device in _devices.where((device) => !device.wifi)) {
-      children
-        ..add(const SizedBox(height: 12))
-        ..add(
-          _PromotionTransition(
-            // key 带上设备 id：列表重排后 Flutter 才不会把动画状态
-            // 复用给恰好排在同一位置的另一台设备。
-            key: ValueKey('device-card-${device.id}'),
-            active: device.id == widget.promotedDeviceId,
-            child: _DeviceCard(
-              device: device,
-              onOpenDetail: () => widget.onOpenDetail?.call(device.id),
-              onCast: () => widget.onCast?.call(device.id),
-              onRename: () => _rename(device),
-              onToggleConnection: () => _toggleConnection(device),
-            ),
+    // WiFi 版与蓝牙版在同一个列表里（2026-12-11），各用各的卡片
+    for (final device in _devices) {
+      children.add(const SizedBox(height: 12));
+      if (device.wifi) {
+        children.add(
+          _WifiDeviceCard(
+            key: ValueKey('wifi-card-${device.id}'),
+            device: device,
+            onOpenDetail: () => widget.onOpenDetail?.call(device.id),
+            onRename: () => _rename(device),
+            onCast: () => widget.onWifiCast?.call(device.id),
+            onSlideshow: () => widget.onWifiSlideshow?.call(device.id),
           ),
         );
+        continue;
+      }
+      children.add(
+        _PromotionTransition(
+          // key 带上设备 id：列表重排后 Flutter 才不会把动画状态
+          // 复用给恰好排在同一位置的另一台设备。
+          key: ValueKey('device-card-${device.id}'),
+          active: device.id == widget.promotedDeviceId,
+          child: _DeviceCard(
+            device: device,
+            onOpenDetail: () => widget.onOpenDetail?.call(device.id),
+            onCast: () => widget.onCast?.call(device.id),
+            onRename: () => _rename(device),
+            onToggleConnection: () => _toggleConnection(device),
+          ),
+        ),
+      );
     }
     return children;
   }
@@ -481,89 +411,8 @@ class _AddDeviceButton extends StatelessWidget {
   }
 }
 
-/// WiFi版 / 蓝牙版 Tab（2026-11-06 同小程序 `.device-tabs`，样式同投屏记录页的胶囊 Tab）：白色胶囊底 + 橙色滑动指示器。
-class _DeviceTypeTabs extends StatelessWidget {
-  const _DeviceTypeTabs({
-    required this.wifi,
-    required this.wifiLabel,
-    required this.bleLabel,
-    required this.onChanged,
-  });
-
-  final bool wifi;
-  final String wifiLabel;
-  final String bleLabel;
-  final ValueChanged<bool> onChanged;
-
-  @override
-  Widget build(BuildContext context) {
-    Widget tab(String label, bool value) => Expanded(
-      child: GestureDetector(
-        key: ValueKey(value ? 'device-tab-wifi' : 'device-tab-ble'),
-        behavior: HitTestBehavior.opaque,
-        onTap: () => onChanged(value),
-        child: Center(
-          child: AnimatedDefaultTextStyle(
-            duration: const Duration(milliseconds: 320),
-            style: TextStyle(
-              color: wifi == value ? Colors.white : const Color(0xFF858B94),
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              height: 1.2,
-            ),
-            child: Text(label),
-          ),
-        ),
-      ),
-    );
-
-    return Container(
-      height: 41,
-      padding: const EdgeInsets.all(4),
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.84),
-        borderRadius: BorderRadius.circular(999),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF7E96B8).withValues(alpha: 0.08),
-            blurRadius: 19,
-            offset: const Offset(0, 8),
-          ),
-        ],
-      ),
-      child: Stack(
-        children: [
-          AnimatedAlign(
-            duration: const Duration(milliseconds: 360),
-            curve: const Cubic(0.22, 0.61, 0.36, 1),
-            alignment: wifi ? Alignment.centerLeft : Alignment.centerRight,
-            child: FractionallySizedBox(
-              widthFactor: 0.5,
-              heightFactor: 1,
-              child: DecoratedBox(
-                decoration: BoxDecoration(
-                  color: const Color(0xFFFF6A20),
-                  borderRadius: BorderRadius.circular(999),
-                  boxShadow: [
-                    BoxShadow(
-                      color: const Color(0xFFFF6A20).withValues(alpha: 0.32),
-                      blurRadius: 12,
-                      offset: const Offset(0, 5),
-                    ),
-                  ],
-                ),
-              ),
-            ),
-          ),
-          Row(children: [tab(wifiLabel, true), tab(bleLabel, false)]),
-        ],
-      ),
-    );
-  }
-}
-
-/// 当前 Tab 没有设备（2026-11-06 同小程序 `.empty-tab`）：默认设备图 + 右下角加号 + 「暂无XX版设备」「点击添加设备」，
-/// 整块点击进搜索设备页。取代原来全页的「暂无设备 + 添加设备」空态卡片。
+/// 没有设备（2026-11-06 同小程序 `.empty-tab`）：默认设备图 + 右下角加号 +「暂无设备」「点击添加设备」，
+/// 整块点击进搜索设备页。取代原来全页的「暂无设备 + 添加设备」空态卡片（2026-12-11 去掉 Tab 后只在一台都没有时出现）。
 class _EmptyTab extends StatelessWidget {
   const _EmptyTab({required this.title, required this.desc, this.onTap});
 

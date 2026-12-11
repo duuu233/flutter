@@ -237,7 +237,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 }
 
-/// 头像行（小程序 `.avatar-row`）：头像 `mine-header.jpg`（64rpx≈32 圆形）+ 右侧箭头。
+/// 头像行（小程序 `.avatar-row`）：头像（没有时用默认头像 `default-avatar.png`，2026-12-11 前为 `mine-header.jpg`；64rpx≈32 圆形）+ 右侧箭头。
 class _AvatarRow extends StatelessWidget {
   const _AvatarRow({
     required this.color,
@@ -287,7 +287,7 @@ class _AvatarRow extends StatelessWidget {
                       )
                     : url.isEmpty
                     ? Image.asset(
-                        'assets/images/mine-header.jpg',
+                        'assets/images/default-avatar.png',
                         fit: BoxFit.cover,
                         errorBuilder: (context, error, stackTrace) =>
                             _fallback(),
@@ -328,7 +328,7 @@ class _AvatarRow extends StatelessWidget {
 
   Widget _defaultAvatar() {
     return Image.asset(
-      'assets/images/mine-header.jpg',
+      'assets/images/default-avatar.png',
       fit: BoxFit.cover,
       errorBuilder: (context, error, stackTrace) => _fallback(),
     );

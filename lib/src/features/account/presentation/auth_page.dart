@@ -475,7 +475,22 @@ class _AuthCanvas extends StatelessWidget {
               ),
             ),
           ),
-          const SizedBox(height: 12),
+          // 协议勾选行（2026-12-11 产品要求）：从页面最底部挪到密码框正下方，左对齐。
+          // 行上下各撑了 [AuthAgreementRow.hitPadding] 的点击热区（视觉不占位），所以与密码框之间不再加间距，
+          // 视觉间距就是这 12；下面「忘记密码?」紧跟热区，视觉间距同样是 12。
+          Align(
+            alignment: Alignment.centerLeft,
+            child: AuthAgreementRow(
+              agreed: agreed,
+              onChanged: onAgreementChanged,
+              onUserAgreement: onUserAgreement,
+              onPrivacyPolicy: onPrivacyPolicy,
+              prefixText: AppL10n.of(context).accAgreementPrefix,
+              userAgreementText: AppL10n.of(context).accUserAgreementLink,
+              andText: AppL10n.of(context).accAnd,
+              privacyPolicyText: AppL10n.of(context).accPrivacyPolicyLink,
+            ),
+          ),
           Align(
             alignment: Alignment.centerRight,
             child: GestureDetector(
@@ -499,31 +514,15 @@ class _AuthCanvas extends StatelessWidget {
           const SizedBox(height: 24),
           _RegisterPrompt(onRegister: onRegister),
           const Spacer(flex: 4),
-          // iOS 包不画微信快捷登录（审核口径，见 [weChatLoginHiddenOnThisApp]）；
-          // 上面的 Spacer 照留，协议行仍贴底。
+          // iOS 包不画微信快捷登录（审核口径，见 [weChatLoginHiddenOnThisApp]）；上面的 Spacer 照留。
+          // 协议行 2026-12-11 起挪到密码框下方，底部只剩微信入口。
           if (!weChatLoginHiddenOnThisApp)
             Center(
               child: _WeChatLoginButton(
                 onPressed: submitting ? null : onWeChatLogin,
               ),
             ),
-          // 20 - AuthAgreementRow.hitPadding：协议行上下各撑了 12 的点击热区（视觉不占位），
-          // 这里把它扣回去，行的视觉位置与加热区之前一致。
-          const SizedBox(height: 20 - AuthAgreementRow.hitPadding),
-          Center(
-            child: AuthAgreementRow(
-              agreed: agreed,
-              onChanged: onAgreementChanged,
-              onUserAgreement: onUserAgreement,
-              onPrivacyPolicy: onPrivacyPolicy,
-              prefixText: AppL10n.of(context).accAgreementPrefix,
-              userAgreementText: AppL10n.of(context).accUserAgreementLink,
-              andText: AppL10n.of(context).accAnd,
-              privacyPolicyText: AppL10n.of(context).accPrivacyPolicyLink,
-            ),
-          ),
-          // 同上：16 - 12。
-          const SizedBox(height: 16 - AuthAgreementRow.hitPadding),
+          const SizedBox(height: 16),
         ],
       ),
     );

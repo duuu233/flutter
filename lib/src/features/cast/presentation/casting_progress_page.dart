@@ -395,7 +395,7 @@ class _CastingProgressPageState extends State<CastingProgressPage> {
     return raw;
   }
 
-  /// 「继续投屏」：不跳首页，在本页弹「拍照 / 相册」二选一，选完图替换本页进入新一轮投屏
+  /// 「继续投屏」：不跳首页，在本页弹「拍照 / 相册 / 官方图库」，选完图替换本页进入新一轮投屏
   /// （对齐小程序 result.js continueProjection）。
   Future<void> _continueProjection() async {
     // 「继续投屏」是主动操作，按小程序 result.js `pickAndContinue` 的口径要提醒一次电量
@@ -411,15 +411,22 @@ class _CastingProgressPageState extends State<CastingProgressPage> {
       }
     }
     // 走共用卡片式弹层（对齐小程序 `.media-sheet` / 首页同款），取代原手搓 ListTile 版。
-    final source = await CastPhotoPicker.chooseSource(context);
+    // 2026-12-11 起多一项「官方图库」（同小程序 result.js chooseGallery）。
+    final source = await CastPhotoPicker.chooseSourceOrGallery(context);
     if (source == null || !mounted) {
+      return;
+    }
+    if (source == CastSheetChoice.gallery) {
+      // 去官方图库挑图：图库详情的「投屏」自己选设备、连接后进预览，与首页「官方图库」同一条路。
+      // 结果页是流程终点，用 pushReplacement（同下面选图后进预览），不留在返回栈里。
+      Navigator.of(context).pushReplacementNamed<void, void>(AppRoutes.officialGallery);
       return;
     }
     List<String> paths;
     try {
       // 统一走 CastPhotoPicker：选图时就用平台原生解码器把长边降到 1920，
       // 避免把 4~12MB 的相机原图整个传给后端（投屏耗时大头在上传，不在 BLE）。
-      paths = (source == ImageSourceType.camera)
+      paths = (source == CastSheetChoice.camera)
           ? await CastPhotoPicker.takePhoto()
           : await CastPhotoPicker.pickFromAlbum();
     } catch (_) {
@@ -652,12 +659,12 @@ class _CastingProgressPageState extends State<CastingProgressPage> {
               _buildBatchList(l10n),
             ],
             const SizedBox(height: 22), // .progress-tips margin-top 44rpx
+            // 2026-12-11：原 4 条删去「批量中断去图库刷新」一条，剩 3 条（文案见 castProgressTip1~3）
             ProjectionTips(
               tips: [
                 l10n.castProgressTip1,
                 l10n.castProgressTip2,
                 l10n.castProgressTip3,
-                l10n.castProgressTip4,
               ],
             ),
           ],

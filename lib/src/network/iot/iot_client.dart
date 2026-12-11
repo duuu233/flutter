@@ -80,7 +80,7 @@ class IotException implements Exception {
 /// IoT 统一错误码（接口文档「通用约定 / 错误码」口径）→ (简中, 英, 日) + 收场方式。
 const Map<int, (String, String, String, IotErrorAction)> _codeTable = {
   4000: ('参数错误', 'Invalid parameters', 'パラメータが正しくありません', IotErrorAction.none),
-  401: ('登录已失效，请重新登录', 'Your session has expired. Please sign in again.', 'ログインの有効期限が切れました。再度ログインしてください', IotErrorAction.relogin),
+  401: ('登录已失效，请重新登录', 'Your session has expired. Please log in again.', 'ログインの有効期限が切れました。再度ログインしてください', IotErrorAction.relogin),
   403: ('无该设备操作权限', 'No permission for this device', 'このデバイスを操作する権限がありません', IotErrorAction.none),
   404: ('请求的资源不存在', 'The requested resource does not exist', 'リクエストされたリソースが存在しません', IotErrorAction.none),
   // 4040/4041/4044 拆分后的口径：4040 设备不存在、4041 只表示离线、4044 只表示任务不存在/过期

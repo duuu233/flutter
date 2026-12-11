@@ -2,6 +2,7 @@ import 'dart:io';
 
 import 'package:flutter_test/flutter_test.dart';
 
+import 'package:BoltStar/src/features/wifi/wifi_l10n.dart';
 import 'package:BoltStar/src/features/wifi/wifi_projection.dart';
 import 'package:BoltStar/src/network/iot/iot_client.dart';
 import 'package:BoltStar/src/shared/l10n/app_l10n.dart';
@@ -61,9 +62,27 @@ void main() {
     });
   });
 
-  test('步骤卡只在单张投屏显示，批量照原样不显示（2026-11-13）', () {
-    final page = File('lib/src/features/wifi/presentation/wifi_cast_result_page.dart').readAsStringSync();
-    expect(RegExp(r'if \(total <= 1\) \.\.\.\[\s*const SizedBox\(height: 14\),\s*_buildSteps\(l10n\),\s*\],').hasMatch(page), isTrue);
-    expect('_buildSteps(l10n)'.allMatches(page).length, 1, reason: '只有一处渲染步骤卡');
+  // 2026-12-11 有意改动（同小程序 tests/wifi-projection.test.js）：四步步骤卡（2026-11-12）去掉，版式改成与蓝牙版投屏页一致；
+  // 原「步骤卡只在单张投屏显示」随卡片一起撤掉，改钉新版式：与蓝牙版用同一组公共件、投屏中两条文字备注。
+  test('与蓝牙版投屏页同一版式，步骤卡改为两条文字备注（2026-12-11）', () {
+    String code(String path) => File(path).readAsStringSync().replaceAll(RegExp(r'//[^\n]*'), '');
+    final page = code('lib/src/features/wifi/presentation/wifi_cast_result_page.dart');
+    final ble = code('lib/src/features/cast/presentation/casting_progress_page.dart');
+    expect(page.contains('_buildSteps') || page.contains('WifiStepIcon') || page.contains('failStep'), isFalse, reason: '步骤卡已删');
+    for (final widget in ['ProjectionResultArt(', 'projectionResultTitleStyle', 'projectionResultDescStyle', 'ProjectionPercent(', 'ProjectionProgress(', 'ProjectionTips(']) {
+      expect(page.contains(widget), isTrue, reason: 'WiFi 版用蓝牙版同一个公共件：$widget');
+      expect(ble.contains(widget), isTrue, reason: '蓝牙版也用它：$widget');
+    }
+    expect(page.contains('ProjectionTips(tips: [l10n.wifiCastTip1, l10n.wifiCastTip2])'), isTrue);
+    expect(page.contains("ProjectionProgress(percent: _progress / 100, label: '\${_current + 1}/\$total')"), isTrue, reason: '进度条右侧张数同蓝牙版');
+    const zh = AppL10n(AppLanguage.zh);
+    expect(zh.wifiCastTip1, '投屏过程请保持手机亮屏，电子纸设备网络正常');
+    expect(zh.wifiCastTip2, '图片在我的上传中可继续操作');
+    // 蓝牙版备注：删去原第 2 条，「投屏记录」改「我的上传」
+    expect(ble.contains('l10n.castProgressTip4'), isFalse);
+    expect(zh.castProgressTip2, '图片在我的上传中可继续操作');
+    for (final tip in [zh.castProgressTip1, zh.castProgressTip2, zh.castProgressTip3]) {
+      expect(tip.contains('批量投屏如果意外中断') || tip.contains('投屏记录'), isFalse);
+    }
   });
 }

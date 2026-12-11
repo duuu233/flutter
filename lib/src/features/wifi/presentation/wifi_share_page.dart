@@ -274,7 +274,7 @@ class _WifiSharePageState extends State<WifiSharePage> {
 
 
   Widget _avatar(String url) {
-    Widget fallback() => Image.asset('assets/images/mine-header.jpg', fit: BoxFit.cover);
+    Widget fallback() => Image.asset('assets/images/default-avatar.png', fit: BoxFit.cover);
     return Container(
       width: 44,
       height: 44,

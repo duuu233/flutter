@@ -13,11 +13,11 @@ import '../../../shared/widgets/home_figma_common.dart';
 import '../../../state.dart';
 import '../../cast/cast_photo_picker.dart';
 import '../../cast/presentation/cast_preview_page.dart';
+import '../../cast/presentation/cast_result_common.dart';
 import '../wifi_l10n.dart';
 import '../wifi_projection.dart';
 import '../wifi_status.dart';
 import '../wifi_widgets.dart';
-import 'wifi_provision_page.dart';
 
 /// WiFi 版投屏结果页，同步小程序 `subpackages/projection/wifi-result`：预览页构图导出后 pushReplacement 到这里
 /// （蓝牙版去 [CastingProgressPage]）。
@@ -40,10 +40,10 @@ import 'wifi_provision_page.dart';
 ///   全部成功 →「继续投屏」（本页弹拍照 / 相册，选图后同一台设备进预览页）+「返回首页」；
 ///   有失败 →「重试未成功的」+「返回首页」。
 /// 投屏日志：2026-11-12 起去掉页面下方的黑底日志面板（同小程序），过程只打控制台 [WiFi投屏]（联调日志浮窗可看）。
-/// 投屏步骤（2026-11-12 同小程序）：进度条下方四步，对应进度文案「准备投屏 → 图片上传中 → 图片处理中 → 已发送，屏幕即将刷新」，
-/// 样式与交互同配网状态页（[WifiStepIcon]：未开始序号、进行中转圈、通过打勾、失败在当时那一步打叉、后续不再执行）。
-/// 准备投屏 = 取产品屏幕方向 / 渲染模式；多张时步骤跟着正在投的那一张走（每张从「图片上传中」重新开始），
-/// 结束后全部成功四步全勾，有失败按最后一张失败的那一步打叉。
+/// 版式（2026-12-11 产品要求，同小程序）：与蓝牙版投屏页 [CastingProgressPage] 统一——状态图标、标题（阶段文案）、
+/// 说明（设备名）、大号百分比与进度条用同一组公共件（`cast_result_common.dart`），尺寸和位置一模一样；
+/// 2026-11-12 加的四步步骤卡（准备投屏 → 图片上传中 → 图片处理中 → 已发送）去掉，投屏中改为下方两条文字备注
+///（[ProjectionTips]：保持亮屏 / 网络正常、图片在我的上传中可继续操作）。
 /// type / renderMode（2026-10-28 同小程序）：首轮投屏前按设备取一次后台产品配置的屏幕方向 screenType 与渲染模式 renderMode
 /// （[PhotoFrameState.resolveScreenType] / [PhotoFrameState.resolveRenderMode]），每张原样带上，重试复用；screenType 没配才用 [type]
 /// （按分辨率的旧口径），renderMode 没配不传。
@@ -93,9 +93,6 @@ class _Item {
   /// 这张投出去了但没加进轮播（只认 carouselUpdated=false）。
   bool carouselFailed = false;
 
-  /// 没投成时停在哪一步（步骤卡打叉用，1 = 图片上传中、2 = 图片处理中）；成功为 -1。
-  int failStep = -1;
-
   bool get sent => status == 'SENT' || status == 'UPLOADED';
 }
 
@@ -128,14 +125,6 @@ class _WifiCastResultPageState extends State<WifiCastResultPage> {
   String _stageText = '';
   String _carouselTip = '';
 
-  /// 步骤卡：当前那一步（0~3）与它的状态 running / done / fail（见类注释）。
-  int _step = 0;
-  String _stepState = 'running';
-
-  static const int _stepUploading = 1;
-  static const int _stepProcessing = 2;
-  static const int _stepSent = 3;
-
   int get _successCount => _items.where((item) => item.sent).length;
 
   @override
@@ -148,8 +137,6 @@ class _WifiCastResultPageState extends State<WifiCastResultPage> {
         _appendLog('投屏信息已失效：没有图片');
         setState(() {
           _running = false;
-          _step = 0;
-          _stepState = 'fail';
           _stageText = l10n.wifiCastInfoExpired;
         });
         return;
@@ -174,15 +161,6 @@ class _WifiCastResultPageState extends State<WifiCastResultPage> {
 
   /// 投屏日志只打控制台（2026-11-12 去掉页面日志面板）；联调日志浮窗能看到。
   void _appendLog(String text) => debugPrint('[WiFi投屏] $text');
-
-  /// 步骤卡第 [i] 步的展示状态（pending / loading / done / fail，同 [WifiStepIcon]）。
-  String _stepStatus(int i) => i < _step
-      ? 'done'
-      : i > _step
-      ? 'pending'
-      : _stepState == 'running'
-      ? 'loading'
-      : _stepState;
 
   /// 逐张列表文案跟着进度条阶段走（2026-11-06 同小程序）：「图片上传中」→「上传中」、「图片处理中」→「处理中」，不再统一叫「投屏中」。
   String _itemStageText(AppL10n l10n, String stage) => stage == 'PROCESSING' ? l10n.wifiCastItemProcessing : l10n.wifiCastItemUploading;
@@ -226,8 +204,6 @@ class _WifiCastResultPageState extends State<WifiCastResultPage> {
     setState(() {
       _running = true;
       _carouselTip = '';
-      _step = 0;
-      _stepState = 'running';
     });
     if (_typeValue == null) {
       final screenType = await widget.state?.resolveScreenType(widget.device) ?? '';
@@ -251,8 +227,6 @@ class _WifiCastResultPageState extends State<WifiCastResultPage> {
         _current = index;
         _progress = 0;
         _stageText = l10n.wifiCastStage('UPLOADING');
-        _step = _stepUploading;
-        _stepState = 'running';
         _items[index]
           ..status = 'running'
           ..text = _itemStageText(l10n, 'UPLOADING');
@@ -285,11 +259,6 @@ class _WifiCastResultPageState extends State<WifiCastResultPage> {
             setState(() {
               _stageText = l10n.wifiCastStage(stage);
               _progress = progress;
-              // 上传中 / 处理中推进步骤；成功 / 失败等接口返回后再定（见下方）
-              if (stage == 'UPLOADING' || stage == 'PROCESSING') {
-                _step = stage == 'PROCESSING' ? _stepProcessing : _stepUploading;
-                _stepState = 'running';
-              }
               // 这一张还在进行中时，列表文案跟着阶段变（上传中 / 处理中）
               if (_items[index].status == 'running' && (stage == 'UPLOADING' || stage == 'PROCESSING')) {
                 _items[index].text = _itemStageText(l10n, stage);
@@ -299,12 +268,6 @@ class _WifiCastResultPageState extends State<WifiCastResultPage> {
         },
       );
       if (_disposed || result.status == 'CANCELLED') return;
-      // 步骤：发出去了第 4 步打勾（写相册记录不另占一步）；失败在当时那一步打叉，记下来供结束时用
-      final failStep = result.sent ? -1 : (_step > _stepUploading ? _step : _stepUploading);
-      setState(() {
-        _step = result.sent ? _stepSent : failStep;
-        _stepState = result.sent ? 'done' : 'fail';
-      });
       if (!result.sent && (result.message == l10n.wifiOfflineTip || result.message == l10n.wifiShutdownTip)) {
         blockedTip = result.message;
       }
@@ -321,25 +284,14 @@ class _WifiCastResultPageState extends State<WifiCastResultPage> {
         _items[index]
           ..status = result.status
           ..text = text
-          ..failStep = failStep
           ..carouselFailed = result.sent && result.carouselUpdated == false;
         _stageText = text;
       });
     }
     final success = _successCount;
     final total = _items.length;
-    final failed = _items.where((item) => !item.sent).toList();
-    final lastFailed = failed.isEmpty ? null : failed.last;
     setState(() {
       _running = false;
-      // 全部成功四步全勾；有失败按最后一张失败的那一步打叉
-      if (lastFailed == null) {
-        _step = _stepSent;
-        _stepState = 'done';
-      } else {
-        _step = lastFailed.failStep > _stepUploading ? lastFailed.failStep : _stepUploading;
-        _stepState = 'fail';
-      }
       if (success == total) {
         _stageText = total > 1 ? l10n.wifiCastAllSent(total) : l10n.wifiCastStage('SENT');
       } else if (success > 0) {
@@ -371,7 +323,7 @@ class _WifiCastResultPageState extends State<WifiCastResultPage> {
     Navigator.of(context).popUntil((route) => route.isFirst);
   }
 
-  /// 「继续投屏」：不跳首页，在本页弹「拍照 / 相册」二选一（与蓝牙版结果页同一做法）；选图后用本次投屏的同一台设备
+  /// 「继续投屏」：不跳首页，在本页弹「拍照 / 相册 / 官方图库」（与蓝牙版结果页同一做法）；选图后用本次投屏的同一台设备
   /// 进预览页构图，预览页认出 WiFi 版、导出后再回到本页。结果页是流程终点，用 pushReplacement。用户取消选择不报错。
   Future<void> _continueProjection() async {
     if (_running || _picking) {
@@ -383,13 +335,19 @@ class _WifiCastResultPageState extends State<WifiCastResultPage> {
       if (!await requireWifiOnline(context, widget.device, fresh: true, useKnown: false) || !mounted) {
         return;
       }
-      final source = await CastPhotoPicker.chooseSource(context);
+      // 2026-12-11 起多一项「官方图库」（同小程序 wifi-result chooseGallery）
+      final source = await CastPhotoPicker.chooseSourceOrGallery(context);
       if (source == null || !mounted) {
+        return;
+      }
+      if (source == CastSheetChoice.gallery) {
+        // 去官方图库挑图，图库详情的「投屏」自己选设备；结果页是流程终点，用 pushReplacement
+        await Navigator.of(context).pushReplacementNamed<void, void>(AppRoutes.officialGallery);
         return;
       }
       List<String> paths;
       try {
-        paths = source == ImageSourceType.camera ? await CastPhotoPicker.takePhoto() : await CastPhotoPicker.pickFromAlbum();
+        paths = source == CastSheetChoice.camera ? await CastPhotoPicker.takePhoto() : await CastPhotoPicker.pickFromAlbum();
       } catch (_) {
         if (mounted) {
           AppToast.show(context, AppL10n.of(context).castCannotReadPhoto);
@@ -409,55 +367,6 @@ class _WifiCastResultPageState extends State<WifiCastResultPage> {
     }
   }
 
-  /// 投屏步骤卡（同配网状态页 .provision-steps：每行 48 高，行间细分隔线）。
-  Widget _buildSteps(AppL10n l10n) {
-    final texts = [
-      l10n.wifiCastPrepare,
-      l10n.wifiCastStage('UPLOADING'),
-      l10n.wifiCastStage('PROCESSING'),
-      l10n.wifiCastStage('SENT'),
-    ];
-    return FigmaGlassCard(
-      borderRadius: 16,
-      padding: const EdgeInsets.symmetric(horizontal: 18, vertical: 8),
-      child: Column(
-        children: [
-          for (var i = 0; i < texts.length; i++)
-            Container(
-              height: 48,
-              decoration: i == 0
-                  ? null
-                  : const BoxDecoration(
-                      border: Border(top: BorderSide(color: Color(0x0F2A2B2B), width: 0.5)),
-                    ),
-              child: Row(
-                children: [
-                  WifiStepIcon(index: i, status: _stepStatus(i)),
-                  const SizedBox(width: 12),
-                  Expanded(
-                    child: Text(
-                      texts[i],
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: TextStyle(
-                        color: switch (_stepStatus(i)) {
-                          'fail' => const Color(0xFFE5533D),
-                          'pending' => const Color(0xFF8B9098),
-                          _ => const Color(0xFF2A2D32),
-                        },
-                        fontSize: 14,
-                        fontWeight: _stepStatus(i) == 'loading' ? FontWeight.w700 : FontWeight.w400,
-                      ),
-                    ),
-                  ),
-                ],
-              ),
-            ),
-        ],
-      ),
-    );
-  }
-
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
@@ -470,89 +379,52 @@ class _WifiCastResultPageState extends State<WifiCastResultPage> {
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          const SizedBox(height: 16),
-          FigmaGlassCard(
-            borderRadius: 16,
-            padding: const EdgeInsets.all(18),
-            child: Column(
-              children: [
-                // 2026-10-29（同小程序）：中间不再放投屏图片，改为状态图标（与蓝牙版投屏页同一组：进行中 / 成功 / 失败）
-                Image.asset(
-                  !done
-                      ? 'assets/images/upload-icon01.png'
-                      : allSuccess
-                      ? 'assets/images/upload-icon03.png'
-                      : 'assets/images/upload-icon02.png',
-                  width: 130,
-                  height: 110,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => const SizedBox(height: 110),
-                ),
-                const SizedBox(height: 12),
-                Text(
-                  total > 1
-                      ? '${widget.device.name}　${l10n.wifiCastPageIndex(_current + 1, total)}'
-                      : widget.device.name,
-                  style: const TextStyle(color: Color(0xFF2A2D32), fontSize: 15, fontWeight: FontWeight.w600),
-                ),
-                const SizedBox(height: 8),
-                Text(
-                  _stageText.isNotEmpty ? _stageText : l10n.wifiCastPrepare,
-                  textAlign: TextAlign.center,
-                  style: TextStyle(
-                    color: allSuccess
-                        ? kWifiGreen
-                        : retryable
-                        ? const Color(0xFFE5533D)
-                        : const Color(0xFF5E6470),
-                    fontSize: 15,
-                    fontWeight: FontWeight.w600,
-                  ),
-                ),
-                if (done && _carouselTip.isNotEmpty) ...[
-                  const SizedBox(height: 6),
-                  Text(
-                    _carouselTip,
-                    textAlign: TextAlign.center,
-                    style: const TextStyle(color: Color(0xFFE5533D), fontSize: 13, height: 1.5),
-                  ),
-                ],
-                if (_running) ...[
-                  const SizedBox(height: 12),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: ClipRRect(
-                          borderRadius: BorderRadius.circular(999),
-                          child: LinearProgressIndicator(
-                            value: _progress / 100,
-                            minHeight: 6,
-                            backgroundColor: const Color(0xFFEDEFF2),
-                            valueColor: const AlwaysStoppedAnimation<Color>(Color(0xFFFF6A24)),
-                          ),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      Text('$_progress%', style: const TextStyle(color: Color(0xFF8B9098), fontSize: 12)),
-                    ],
-                  ),
-                ],
-                const SizedBox(height: 10),
-                Text(
-                  l10n.wifiCastNote,
-                  textAlign: TextAlign.center,
-                  style: const TextStyle(color: Color(0xFF8B9098), fontSize: 12, height: 1.4),
-                ),
-              ],
+          // 2026-12-11 起与蓝牙版投屏页同一版式（见类注释）：间距照 CastingProgressPage._buildScreen 一一对应
+          const SizedBox(height: 20),
+          Center(
+            child: ProjectionResultArt(
+              // 状态图标（2026-10-29 起与蓝牙版同一组：进行中 / 成功 / 失败）
+              asset: !done
+                  ? 'assets/images/upload-icon01.png'
+                  : allSuccess
+                  ? 'assets/images/upload-icon03.png'
+                  : 'assets/images/upload-icon02.png',
+              fallbackIcon: !done
+                  ? Icons.cloud_upload_outlined
+                  : (allSuccess ? Icons.check_circle_outline : Icons.error_outline),
             ),
           ),
-          // 步骤卡只在单张投屏显示（2026-11-13）；批量投屏照原样只显示进度卡与逐张列表
-          if (total <= 1) ...[
-            const SizedBox(height: 14),
-            _buildSteps(l10n),
+          const SizedBox(height: 24),
+          // 标题 = 阶段文案（准备投屏 / 图片上传中 / 图片处理中 / 已发送…；结束后为结果）
+          Text(
+            _stageText.isNotEmpty ? _stageText : l10n.wifiCastPrepare,
+            textAlign: TextAlign.center,
+            style: projectionResultTitleStyle,
+          ),
+          const SizedBox(height: 11),
+          Text(
+            widget.device.name,
+            textAlign: TextAlign.center,
+            style: projectionResultDescStyle,
+          ),
+          if (done && _carouselTip.isNotEmpty) ...[
+            const SizedBox(height: 6),
+            Text(
+              _carouselTip,
+              textAlign: TextAlign.center,
+              style: const TextStyle(color: Color(0xFFE5533D), fontSize: 13, height: 1.5),
+            ),
           ],
-          if (total > 1) ...[
+          // ── 进行中：大号百分比 + 进度条 + 张数（同蓝牙版）──
+          if (_running) ...[
+            const SizedBox(height: 28),
+            ProjectionPercent(percent: _progress / 100),
             const SizedBox(height: 14),
+            ProjectionProgress(percent: _progress / 100, label: '${_current + 1}/$total'),
+          ],
+          // 逐张列表：位置同蓝牙版批量列表（进度条下方、备注之前）
+          if (total > 1) ...[
+            const SizedBox(height: 18),
             FigmaGlassCard(
               borderRadius: 16,
               padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 6),
@@ -604,6 +476,11 @@ class _WifiCastResultPageState extends State<WifiCastResultPage> {
                 ),
               ),
             ),
+          ],
+          // 投屏中的文字备注（取代原四步步骤卡，同小程序 wifi-result 的 progress-tips）
+          if (_running) ...[
+            const SizedBox(height: 22),
+            ProjectionTips(tips: [l10n.wifiCastTip1, l10n.wifiCastTip2]),
           ],
           const SizedBox(height: 24),
         ],

@@ -47,7 +47,7 @@ class LegalTable extends LegalBlock {
 /// 隐私政策 / 用户协议等长文本页面的可滚动正文视图。
 ///
 /// 对照小程序 `subpackages/settings/privacy`：整篇正文置于一张玻璃卡内，
-/// 居中大标题 + 左右分布的更新/生效日期 + 分节小标题与正文段落。
+/// 居中大标题 + 更新/生效日期（各占一行、居中，2026-12-11 起）+ 分节小标题与正文段落。
 class LegalDocumentView extends StatelessWidget {
   const LegalDocumentView({
     super.key,
@@ -76,18 +76,23 @@ class LegalDocumentView extends StatelessWidget {
           children: [
             Center(child: Text(title, style: _DocStyles.title)),
             const SizedBox(height: 15),
-            Row(
-              mainAxisAlignment: MainAxisAlignment.spaceBetween,
-              children: [
-                Text(
-                  AppL10n.of(context).setUpdatedDate(updatedAt),
-                  style: _DocStyles.meta,
-                ),
-                Text(
-                  AppL10n.of(context).setEffectiveDate(effectiveAt),
-                  style: _DocStyles.meta,
-                ),
-              ],
+            // 更新 / 生效日期各占一行、居中（2026-12-11 产品反馈「第一行日期超出内容框」）：原来两段左右排在一个
+            // Row 里，英文「Updated: August 28, 2026」+「Effective: September 10, 2026」在手机宽度上放不下，
+            // Row 不会折行，直接溢出卡片。同小程序 privacy / agreement 页首改为每项一行。
+            Center(
+              child: Text(
+                AppL10n.of(context).setUpdatedDate(updatedAt),
+                textAlign: TextAlign.center,
+                style: _DocStyles.meta,
+              ),
+            ),
+            const SizedBox(height: 4),
+            Center(
+              child: Text(
+                AppL10n.of(context).setEffectiveDate(effectiveAt),
+                textAlign: TextAlign.center,
+                style: _DocStyles.meta,
+              ),
             ),
             const SizedBox(height: 16),
             if (intro != null && intro!.trim().isNotEmpty) ...[

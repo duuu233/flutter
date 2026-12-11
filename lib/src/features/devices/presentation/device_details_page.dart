@@ -458,162 +458,181 @@ class DeviceDetailsBody extends StatelessWidget {
   Widget build(BuildContext context) {
     final device = state.deviceById(deviceId);
     final connected = state.isDeviceActuallyConnected(device.id);
+    final l10n = AppL10n.of(context);
+    // 2026-12-11 详情页改版（产品要求，同小程序 detail.wxml）：
+    //   ① 顶部设备卡下面接一行「设备连接状态 | 已连接 / 未连接」，与设备卡同一张卡片；
+    //   ② 「投屏」「连接 / 断开」拆成两颗独立按钮，不再连在一起；
+    //   ③ 下面依次三张带标题的卡片：显示与播放设置（轮播设置单独放这里）、设备信息（设备ID / 屏幕尺寸 / 照片存储）、
+    //      设备管理（版本升级 / 一键清空 / 解除绑定）；一键清空、解除绑定右侧的说明文案去掉；
+    //   ④ 最底部「删除设备」改成一颗正常大小、淡红底的按钮。
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
         const SizedBox(height: 12),
-        // 摘要卡：设备图标 + 名称 + 连接状态 / 电量。
         FigmaGlassCard(
-          padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
-          child: Row(
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
-              // 设备图与首页同口径（原来是 device-list-icon01，另一张小图）；
-              // 2026-10-22 起按机型区分，见 DeviceThumb。
-              // 该图四角 alpha=0 自带圆角，故去掉原先的橙色底色容器与圆角裁剪——
-              // 首页没有底色，留着会在四角露出色晕，三处就不一致了。
-              SizedBox(
-                width: 46,
-                height: 46,
-                child: Image.asset(
-                  device.thumbAsset,
-                  fit: BoxFit.contain,
-                  errorBuilder: (context, error, stackTrace) => const Icon(
-                    Icons.photo_library_outlined,
-                    color: Color(0xFFEB5F1B),
-                    size: 28,
-                  ),
-                ),
-              ),
-              const SizedBox(width: 17),
-              Expanded(
-                child: Column(
-                  mainAxisAlignment: MainAxisAlignment.center,
-                  crossAxisAlignment: CrossAxisAlignment.start,
+              // 摘要：设备图标 + 名称 + 电量（已连接才有）。
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
+                child: Row(
                   children: [
-                    Row(
-                      children: [
-                        Flexible(
-                          child: Text(
-                            device.name,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: const TextStyle(
-                              color: Color(0xFF2A2D32),
-                              fontSize: 15,
-                              fontWeight: FontWeight.w700,
-                              height: 1.2,
-                            ),
-                          ),
+                    // 设备图与首页同口径（原来是 device-list-icon01，另一张小图）；
+                    // 2026-10-22 起按机型区分，见 DeviceThumb。
+                    // 该图四角 alpha=0 自带圆角，故去掉原先的橙色底色容器与圆角裁剪——
+                    // 首页没有底色，留着会在四角露出色晕，三处就不一致了。
+                    SizedBox(
+                      width: 46,
+                      height: 46,
+                      child: Image.asset(
+                        device.thumbAsset,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) => const Icon(
+                          Icons.photo_library_outlined,
+                          color: Color(0xFFEB5F1B),
+                          size: 28,
                         ),
-                        // 点击区 40×40（见 FigmaEditIconButton）：原来是 18×18 的裸
-                        // Image，用户反馈「很难点击到」。图标自带 11px 留白，
-                        // 原先的 SizedBox(width: 3) / SizedBox(height: 9) 一并去掉。
-                        FigmaEditIconButton(onTap: onEditName),
-                      ],
+                      ),
                     ),
-                    Row(
-                      children: [
-                        Image.asset(
-                          connected
-                              ? 'assets/images/bluetooth-icon.png'
-                              : 'assets/images/bluetooth-icon-not.png',
-                          width: 11,
-                          height: 14,
-                          fit: BoxFit.contain,
-                          errorBuilder: (context, error, stackTrace) =>
-                              const SizedBox(width: 11, height: 14),
-                        ),
-                        const SizedBox(width: 5),
-                        Text(
-                          connected
-                              ? AppL10n.of(context).devConnected
-                              : AppL10n.of(context).devDisconnected,
-                          style: TextStyle(
-                            color: connected
-                                ? const Color(0xFF287DFF)
-                                : const Color(0xFF9BA2AD),
-                            fontSize: 12,
-                            height: 1,
-                          ),
-                        ),
-                        if (connected) ...[
-                          const SizedBox(width: 15),
-                          if (device.hasBatteryReading) ...[
-                            Image.asset(
-                              _batteryAsset(device.batteryLevel),
-                              width: 24,
-                              fit: BoxFit.contain,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  const Icon(
-                                    Icons.battery_4_bar_rounded,
-                                    size: 16,
-                                    color: Color(0xFF777E88),
+                    const SizedBox(width: 17),
+                    Expanded(
+                      child: Column(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        children: [
+                          Row(
+                            children: [
+                              Flexible(
+                                child: Text(
+                                  device.name,
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                  style: const TextStyle(
+                                    color: Color(0xFF2A2D32),
+                                    fontSize: 15,
+                                    fontWeight: FontWeight.w700,
+                                    height: 1.2,
                                   ),
-                            ),
-                            const SizedBox(width: 5),
-                          ],
-                          Text(
-                            device.batteryLabel,
-                            style: const TextStyle(
-                              color: Color(0xFF777E88),
-                              fontSize: 12,
-                              height: 1,
-                            ),
+                                ),
+                              ),
+                              // 点击区 40×40（见 FigmaEditIconButton）：原来是 18×18 的裸
+                              // Image，用户反馈「很难点击到」。图标自带 11px 留白，
+                              // 原先的 SizedBox(width: 3) / SizedBox(height: 9) 一并去掉。
+                              FigmaEditIconButton(onTap: onEditName),
+                            ],
                           ),
+                          // 电量只在已连接时展示（连接状态挪到下面「设备连接状态」一行）。
+                          if (connected)
+                            Row(
+                              children: [
+                                if (device.hasBatteryReading) ...[
+                                  Image.asset(
+                                    _batteryAsset(device.batteryLevel),
+                                    width: 24,
+                                    fit: BoxFit.contain,
+                                    errorBuilder: (context, error, stackTrace) =>
+                                        const Icon(
+                                          Icons.battery_4_bar_rounded,
+                                          size: 16,
+                                          color: Color(0xFF777E88),
+                                        ),
+                                  ),
+                                  const SizedBox(width: 5),
+                                ],
+                                Text(
+                                  device.batteryLabel,
+                                  style: const TextStyle(
+                                    color: Color(0xFF777E88),
+                                    fontSize: 12,
+                                    height: 1,
+                                  ),
+                                ),
+                              ],
+                            ),
                         ],
-                      ],
+                      ),
                     ),
                   ],
+                ),
+              ),
+              const Padding(
+                padding: EdgeInsets.symmetric(horizontal: 20),
+                child: _ThinDivider(),
+              ),
+              // 「设备连接状态」：左标签、右状态，与上面的设备卡同一张卡片。
+              Padding(
+                padding: const EdgeInsets.symmetric(horizontal: 20),
+                child: SizedBox(
+                  height: 48,
+                  child: Row(
+                    children: [
+                      Expanded(
+                        child: Text(
+                          l10n.devConnectionStatus,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: const TextStyle(
+                            color: Color(0xFF33373D),
+                            fontSize: 14,
+                            fontWeight: FontWeight.w600,
+                            height: 1.2,
+                          ),
+                        ),
+                      ),
+                      Image.asset(
+                        connected
+                            ? 'assets/images/bluetooth-icon.png'
+                            : 'assets/images/bluetooth-icon-not.png',
+                        width: 11,
+                        height: 14,
+                        fit: BoxFit.contain,
+                        errorBuilder: (context, error, stackTrace) =>
+                            const SizedBox(width: 11, height: 14),
+                      ),
+                      const SizedBox(width: 5),
+                      Text(
+                        connected ? l10n.devConnected : l10n.devDisconnected,
+                        style: TextStyle(
+                          color: connected
+                              ? const Color(0xFF287DFF)
+                              : const Color(0xFF9BA2AD),
+                          fontSize: 13,
+                          height: 1,
+                        ),
+                      ),
+                    ],
+                  ),
                 ),
               ),
             ],
           ),
         ),
-        // 顶部操作栏：投屏 / 连接·断开（仅详情页渲染；清空/删除确认页复用正文时无这些回调，不渲染）。
-        // 样式对齐小程序 detail.wxss `.device-actions glass-panel`（与「我的设备」列表卡同款）：
-        // 一条玻璃面板（84rpx=42 高 / 28rpx=14 圆角）内两个等宽图文按钮，中间 38rpx=19 高竖分割线；
+        // 投屏 / 连接·断开（仅详情页渲染；清空/删除确认页复用正文时无这些回调，不渲染）。
+        // 2026-12-11 起两颗独立按钮，各自一块玻璃底（原来是一条面板内两个按钮、中间竖分割线）；
         // 投屏恒橙色 #eb5f1b，连接蓝 #2079fc / 断开橙 #eb5f1b。
         if (onConnectToggle != null || onCast != null) ...[
           const SizedBox(height: 12),
-          Container(
-            height: 42,
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.4),
-              borderRadius: BorderRadius.circular(14),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.86)),
-              boxShadow: [
-                BoxShadow(
-                  color: const Color(0xFF7991B2).withValues(alpha: 0.13),
-                  blurRadius: 27,
-                  offset: const Offset(0, 12),
-                ),
-              ],
-            ),
-            // stretch：让按钮铺满 42 高度，点击区覆盖整颗按钮。
-            child: Row(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                if (onCast != null)
-                  Expanded(
+          Row(
+            children: [
+              if (onCast != null)
+                Expanded(
+                  child: _ActionPill(
                     child: _DeviceActionButton(
                       iconAsset: 'assets/images/screen-casting-icon01.png',
                       fallbackIcon: Icons.cast_rounded,
                       iconSize: 20,
-                      label: AppL10n.of(context).devCast,
+                      label: l10n.devCast,
                       color: const Color(0xFFEB5F1B),
                       onTap: onCast,
                     ),
                   ),
-                if (onCast != null && onConnectToggle != null)
-                  const Center(
-                    child: SizedBox(
-                      width: 1,
-                      height: 19,
-                      child: ColoredBox(color: Color(0xFFDADDDF)),
-                    ),
-                  ),
-                if (onConnectToggle != null)
-                  Expanded(
+                ),
+              if (onCast != null && onConnectToggle != null)
+                const SizedBox(width: 12),
+              if (onConnectToggle != null)
+                Expanded(
+                  child: _ActionPill(
                     child: _DeviceActionButton(
                       iconAsset: connected
                           ? 'assets/images/disconnect-icon01.png'
@@ -623,128 +642,128 @@ class DeviceDetailsBody extends StatelessWidget {
                           : Icons.bluetooth_rounded,
                       iconSize: 16,
                       label: connected
-                          ? AppL10n.of(context).devDisconnectShort
-                          : AppL10n.of(context).devConnectShort,
+                          ? l10n.devDisconnectShort
+                          : l10n.devConnectShort,
                       color: connected
                           ? const Color(0xFFEB5F1B)
                           : const Color(0xFF2079FC),
                       onTap: onConnectToggle,
                     ),
                   ),
-              ],
-            ),
+                ),
+            ],
           ),
         ],
         const SizedBox(height: 12),
-        // 信息列表：轮播设置 / 设备ID / 设备内存 / OTA升级。
-        FigmaGlassCard(
-          padding: const EdgeInsets.symmetric(horizontal: 19),
-          child: Column(
-            children: [
-              _DetailRow(
-                iconAsset: 'assets/images/device-detail-icon01.png',
-                fallbackIcon: Icons.tune_rounded,
-                label: AppL10n.of(context).devCarouselSetting,
-                value: _carouselLabel(context),
-                showChevron: true,
-                onTap: onCarouselSettings,
-              ),
-              const _ThinDivider(),
-              _DetailRow(
-                iconAsset: 'assets/images/device-detail-icon02.png',
-                fallbackIcon: Icons.tag_rounded,
-                label: AppL10n.of(context).devDeviceId,
-                // 设备ID只在已连接时展示（用户定版：未连接一律 -- 占位）。
-                // 也**不再回退 device.id**——那是后端记录主键 userProductId，
-                // 不是设备ID，回退显示会让用户以为设备有个「默认ID」。
-                value: connected && device.serialNumber.isNotEmpty
-                    ? device.serialNumber
-                    : '--',
-              ),
-              const _ThinDivider(),
-              // 屏幕尺寸，紧跟设备ID：2026-10-23 起直接展示后台产品配置的尺寸型号
-              // [DeviceItem.sizeModel]（如 3.6寸），不再按屏型或宽高推算；没配整行（连同分隔线）不展示。
-              // 图标不复用「设备ID」那张标签图：这一行讲的是屏幕，用专门画的相框+尺寸标注
-              //（对齐小程序 device-detail-screen-size.svg；Flutter 无 SVG 依赖，故用 CustomPaint）。
-              if (device.sizeModel.isNotEmpty) ...[
-                _DetailRow(
-                  iconAsset: '',
-                  iconWidget: const _ScreenSizeGlyph(),
-                  fallbackIcon: Icons.aspect_ratio_rounded,
-                  label: AppL10n.of(context).devScreenSize,
-                  value: device.sizeModel,
-                ),
-                const _ThinDivider(),
-              ],
-              _DetailRow(
-                iconAsset: 'assets/images/device-detail-icon03.png',
-                fallbackIcon: Icons.sd_storage_outlined,
-                label: AppL10n.of(context).devMaxPhotoCount,
-                // 内存占用是连接才读得到的实时数据（0x01 的 IMG_MASK）：未连接（含断开设备后）一律 --，
-                // 避免未连接时显示后端不下发而回落的 0/容量，误导用户（对齐小程序断开后内存变 --）。
-                // 2026-08-02：行文案回到「最大照片数量」，值定为分数式 `已用/上限`（如 8/51，
-                // 对齐小程序 detail.js memoryText），两端同一口径。
-                // 2026-10-23：容量没读到（机型、屏型都认不出）也给 --，不再用常量 32 冒充上限。
-                value: connected && device.liveCapacity != null
-                    ? '${device.imageCount}/${device.liveCapacity}'
-                    : '--',
-              ),
-              const _ThinDivider(),
-              _DetailRow(
-                iconAsset: 'assets/images/device-detail-icon04.png',
-                fallbackIcon: Icons.system_update_alt_rounded,
-                label: AppL10n.of(context).devOtaUpgrade,
-                // 2026-08-20（两端同改）：右侧回到**设备当前在跑的版本号**（`0x03 GET_SW_VER`），
-                // 「有没有新版本」改由箭头旁的一颗红点表达——原来那两句结论文案
-                //（有版本可更新 / 已是最新版本）占着右侧，用户反而看不到自己在跑哪个版本、
-                // 报障时也说不出版本号。读不到（未连接 / 0x03 失败）时给 `--`，与本页设备ID、
-                // 最大照片数量同一套占位约定，绝不拿云端的 `newVersionNo` 冒充当前版本。
-                // 未连接时整行就是 `--` 且红点不亮：没有版本依据就不报警（见 [_hasFirmwareUpdate]）。
-                value: _firmwareVersionText(device, connected),
-                showDot: _hasFirmwareUpdate(device, connected),
-                showChevron: true,
-                onTap: onOtaUpgrade,
-              ),
-            ],
-          ),
+        // 显示与播放设置：轮播设置单独一张卡（原来混在设备信息里，不好找）。
+        _SectionCard(
+          title: l10n.devSectionDisplayPlayback,
+          children: [
+            _DetailRow(
+              iconAsset: 'assets/images/device-detail-icon01.png',
+              fallbackIcon: Icons.tune_rounded,
+              label: l10n.devCarouselSetting,
+              value: _carouselLabel(context),
+              showChevron: true,
+              onTap: onCarouselSettings,
+            ),
+          ],
         ),
         const SizedBox(height: 12),
-        // 操作列表：一键清空 / 删除设备。
-        FigmaGlassCard(
-          padding: const EdgeInsets.symmetric(horizontal: 19),
-          child: Column(
-            children: [
+        // 设备信息：只展示、不可点。
+        _SectionCard(
+          title: l10n.devSectionInfo,
+          children: [
+            _DetailRow(
+              iconAsset: 'assets/images/device-detail-icon02.png',
+              fallbackIcon: Icons.tag_rounded,
+              label: l10n.devDeviceId,
+              // 设备ID只在已连接时展示（用户定版：未连接一律 -- 占位）。
+              // 也**不再回退 device.id**——那是后端记录主键 userProductId，
+              // 不是设备ID，回退显示会让用户以为设备有个「默认ID」。
+              value: connected && device.serialNumber.isNotEmpty
+                  ? device.serialNumber
+                  : '--',
+            ),
+            const _ThinDivider(),
+            // 屏幕尺寸，紧跟设备ID：2026-10-23 起直接展示后台产品配置的尺寸型号
+            // [DeviceItem.sizeModel]（如 3.6寸），不再按屏型或宽高推算；没配整行（连同分隔线）不展示。
+            // 图标不复用「设备ID」那张标签图：这一行讲的是屏幕，用专门画的相框+尺寸标注
+            //（对齐小程序 device-detail-screen-size.svg；Flutter 无 SVG 依赖，故用 CustomPaint）。
+            if (device.sizeModel.isNotEmpty) ...[
               _DetailRow(
-                iconAsset: 'assets/images/device-detail-icon05.png',
-                fallbackIcon: Icons.cleaning_services_outlined,
-                label: AppL10n.of(context).devClearAll,
-                labelColor: const Color(0xFFFF6A20),
-                labelWeight: FontWeight.w500,
-                value: AppL10n.of(context).devClearAllValue,
-                showChevron: true,
-                onTap: onClearDevice,
+                iconAsset: '',
+                iconWidget: const _ScreenSizeGlyph(),
+                fallbackIcon: Icons.aspect_ratio_rounded,
+                label: l10n.devScreenSize,
+                value: device.sizeModel,
               ),
               const _ThinDivider(),
-              // 解除绑定：只断账号关系，设备上的照片保留（与下面的「删除设备」不是一回事）。
-              _DetailRow(
-                iconAsset: 'assets/images/device-detail-icon06.png',
-                fallbackIcon: Icons.link_off_rounded,
-                label: AppL10n.of(context).devUnbindDevice,
-                labelColor: const Color(0xFFFF3045),
-                labelWeight: FontWeight.w500,
-                value: AppL10n.of(context).devUnbindDeviceValue,
-                showChevron: true,
-                onTap: onUnbindDevice,
-              ),
             ],
-          ),
+            _DetailRow(
+              iconAsset: 'assets/images/device-detail-icon03.png',
+              fallbackIcon: Icons.sd_storage_outlined,
+              label: l10n.devMaxPhotoCount,
+              // 内存占用是连接才读得到的实时数据（0x01 的 IMG_MASK）：未连接（含断开设备后）一律 --，
+              // 避免未连接时显示后端不下发而回落的 0/容量，误导用户（对齐小程序断开后内存变 --）。
+              // 2026-08-02：值定为分数式 `已用/上限`（如 8/51，对齐小程序 detail.js memoryText），两端同一口径；
+              // 2026-12-11 行名改为「照片存储」。
+              // 2026-10-23：容量没读到（机型、屏型都认不出）也给 --，不再用常量 32 冒充上限。
+              value: connected && device.liveCapacity != null
+                  ? '${device.imageCount}/${device.liveCapacity}'
+                  : '--',
+            ),
+          ],
         ),
-        // 「删除设备」是最重的破坏性操作（一键清空 + 断开连接 + 解除绑定，需已连接）。
-        // 2026-08-01 产品要求：从卡片行改成页面最底部的独立入口；同日二次调整——去掉描边、
-        // 字号字重与上面各行 label 拉平、再往下移，避免像主按钮一样引导用户去删除。
-        const SizedBox(height: 32),
-        _OutlineDeleteDeviceButton(
-          label: AppL10n.of(context).devDeleteDevice,
+        const SizedBox(height: 12),
+        // 设备管理：版本升级 / 一键清空 / 解除绑定。
+        _SectionCard(
+          title: l10n.devSectionManage,
+          children: [
+            _DetailRow(
+              iconAsset: 'assets/images/device-detail-icon04.png',
+              fallbackIcon: Icons.system_update_alt_rounded,
+              label: l10n.devOtaUpgrade,
+              // 2026-08-20（两端同改）：右侧回到**设备当前在跑的版本号**（`0x03 GET_SW_VER`），
+              // 「有没有新版本」改由箭头旁的一颗红点表达——原来那两句结论文案
+              //（有版本可更新 / 已是最新版本）占着右侧，用户反而看不到自己在跑哪个版本、
+              // 报障时也说不出版本号。读不到（未连接 / 0x03 失败）时给 `--`，与本页设备ID、
+              // 照片存储同一套占位约定，绝不拿云端的 `newVersionNo` 冒充当前版本。
+              // 未连接时整行就是 `--` 且红点不亮：没有版本依据就不报警（见 [_hasFirmwareUpdate]）。
+              value: _firmwareVersionText(device, connected),
+              showDot: _hasFirmwareUpdate(device, connected),
+              showChevron: true,
+              onTap: onOtaUpgrade,
+            ),
+            const _ThinDivider(),
+            _DetailRow(
+              iconAsset: 'assets/images/device-detail-icon05.png',
+              fallbackIcon: Icons.cleaning_services_outlined,
+              label: l10n.devClearAll,
+              labelColor: const Color(0xFFFF6A20),
+              labelWeight: FontWeight.w500,
+              value: '',
+              showChevron: true,
+              onTap: onClearDevice,
+            ),
+            const _ThinDivider(),
+            // 解除绑定：只断账号关系，设备上的照片保留（与下面的「删除设备」不是一回事）。
+            _DetailRow(
+              iconAsset: 'assets/images/device-detail-icon06.png',
+              fallbackIcon: Icons.link_off_rounded,
+              label: l10n.devUnbindDevice,
+              labelColor: const Color(0xFFFF3045),
+              labelWeight: FontWeight.w500,
+              value: '',
+              showChevron: true,
+              onTap: onUnbindDevice,
+            ),
+          ],
+        ),
+        // 「删除设备」是最重的破坏性操作（一键清空 + 断开连接 + 解除绑定，需已连接），放在页面最底部。
+        const SizedBox(height: 16),
+        _DeleteDeviceButton(
+          label: l10n.devDeleteDevice,
           onTap: onDeleteDevice,
         ),
       ],
@@ -752,12 +771,70 @@ class DeviceDetailsBody extends StatelessWidget {
   }
 }
 
-/// 页面最底部的「删除设备」入口（2026-08-01，对齐小程序 `.outline-delete-device`）。
+/// 「投屏」「连接 / 断开」各自一块玻璃底（2026-12-11 起两颗独立按钮，同小程序 `.device-action.glass-panel`）。
+class _ActionPill extends StatelessWidget {
+  const _ActionPill({required this.child});
+
+  final Widget child;
+
+  @override
+  Widget build(BuildContext context) {
+    return Container(
+      height: 44,
+      decoration: BoxDecoration(
+        color: Colors.white.withValues(alpha: 0.4),
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: Colors.white.withValues(alpha: 0.86)),
+        boxShadow: [
+          BoxShadow(
+            color: const Color(0xFF7991B2).withValues(alpha: 0.13),
+            blurRadius: 27,
+            offset: const Offset(0, 12),
+          ),
+        ],
+      ),
+      child: child,
+    );
+  }
+}
+
+/// 带标题的分组卡（2026-12-11，同小程序 `.detail-card` + `.detail-card__title`）：
+/// 显示与播放设置 / 设备信息 / 设备管理。
+class _SectionCard extends StatelessWidget {
+  const _SectionCard({required this.title, required this.children});
+
+  final String title;
+  final List<Widget> children;
+
+  @override
+  Widget build(BuildContext context) {
+    return FigmaGlassCard(
+      padding: const EdgeInsets.fromLTRB(19, 15, 19, 0),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
+        children: [
+          Text(
+            title,
+            style: const TextStyle(
+              color: Color(0xFF2A2D32),
+              fontSize: 15,
+              fontWeight: FontWeight.w700,
+              height: 1.2,
+            ),
+          ),
+          ...children,
+        ],
+      ),
+    );
+  }
+}
+
+/// 页面最底部的「删除设备」按钮（对齐小程序 `.outline-delete-device`）。
 ///
-/// 产品要求「不要引导用户去删除」：无描边、无底色，字号/字重与上方各行 label 一致
-/// （14 / w500，见 [_DetailRow]），只留危险红提示后果。高度 56 仅作点击热区。
-class _OutlineDeleteDeviceButton extends StatelessWidget {
-  const _OutlineDeleteDeviceButton({required this.label, this.onTap});
+/// 2026-08-01 曾按「不要引导用户去删除」做成无描边、无底色的一行红字；
+/// 2026-12-11 产品要求改成一颗正常大小的按钮：淡红底、红字，高度 44 与上面的「投屏」「断开」按钮一致。
+class _DeleteDeviceButton extends StatelessWidget {
+  const _DeleteDeviceButton({required this.label, this.onTap});
 
   final String label;
   final VoidCallback? onTap;
@@ -768,19 +845,22 @@ class _OutlineDeleteDeviceButton extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: SizedBox(
-        height: 56,
-        child: Center(
-          child: Text(
-            label,
-            maxLines: 1,
-            overflow: TextOverflow.ellipsis,
-            style: const TextStyle(
-              color: danger,
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              height: 1.2,
-            ),
+      child: Container(
+        height: 44,
+        alignment: Alignment.center,
+        decoration: BoxDecoration(
+          color: danger.withValues(alpha: 0.08),
+          borderRadius: BorderRadius.circular(14),
+        ),
+        child: Text(
+          label,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: const TextStyle(
+            color: danger,
+            fontSize: 14,
+            fontWeight: FontWeight.w500,
+            height: 1.2,
           ),
         ),
       ),
@@ -813,7 +893,7 @@ class _DetailRow extends StatelessWidget {
   final Color labelColor;
   final FontWeight labelWeight;
 
-  /// 取值与箭头之间的红点（目前只有「固件升级」行用：检测到新版本时亮）。
+  /// 取值与箭头之间的红点（目前只有「版本升级」行用：检测到新版本时亮）。
   /// 纯提示、不承载点击——整行本来就可点。
   final bool showDot;
   final bool showChevron;

@@ -64,7 +64,7 @@ class _HomeMainView extends StatelessWidget {
   final String? pendingAvatarPath;
   final VoidCallback onChangeAvatar;
 
-  /// 首页设备轮播切换、点卡片进设备列表、未连接时点卡内按钮连接。
+  /// 首页设备轮播切换、点卡片进设备详情（2026-12-11 起，原进设备列表）、未连接时点卡内按钮连接。
   final ValueChanged<DeviceItem> onDeviceChanged;
 
   /// 六宫格「我的设备」：按列表页默认规则选 Tab。

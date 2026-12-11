@@ -1398,7 +1398,7 @@ class PhotoFrameState extends ChangeNotifier {
         success: false,
         message: tr(
           zh: '微信授权凭证已使用，请重新发起微信登录。',
-          en: 'This WeChat authorization has already been used. Please sign in with WeChat again.',
+          en: 'This WeChat authorization has already been used. Please log in with WeChat again.',
           ja: 'この WeChat 認証は使用済みです。もう一度 WeChat でログインしてください。',
         ),
       );
@@ -1435,7 +1435,7 @@ class PhotoFrameState extends ChangeNotifier {
         success: true,
         message: tr(
           zh: '微信登录成功。',
-          en: 'Signed in with WeChat.',
+          en: 'Logged in with WeChat.',
           ja: 'WeChat でログインしました。',
         ),
       );
@@ -1458,7 +1458,7 @@ class PhotoFrameState extends ChangeNotifier {
             zh: '微信登录被服务端拒绝（retCode ${error.code}：${error.message}）：'
                 '微信授权本身已成功，是后端接口未放行未登录调用。',
             en:
-                'The server rejected WeChat sign-in (retCode ${error.code}: ${error.message}). '
+                'The server rejected WeChat login (retCode ${error.code}: ${error.message}). '
                 'WeChat authorization itself succeeded; the endpoint refuses unauthenticated calls.',
             ja:
                 'サーバーが WeChat ログインを拒否しました（retCode ${error.code}：${error.message}）。'

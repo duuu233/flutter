@@ -23,12 +23,9 @@ import '../../../shared/tap_guard.dart';
 /// 打开时拉取后端设备列表（`getUserProductList`）；重命名走 `editUserProduct`。
 /// 通过 [AnimatedBuilder] 监听 [PhotoFrameState]，设备增删改后自动刷新列表。
 class DevicesPage extends StatefulWidget {
-  const DevicesPage({super.key, required this.state, this.initialTab});
+  const DevicesPage({super.key, required this.state});
 
   final PhotoFrameState state;
-
-  /// 进页默认 Tab（首页设备卡带进来，见 [MyDevicesPage.initialTab]）；为空按默认规则。
-  final MyDevicesTab? initialTab;
 
   @override
   State<DevicesPage> createState() => _DevicesPageState();
@@ -72,19 +69,26 @@ class _DevicesPageState extends State<DevicesPage> with RouteAware {
   }
 
   /// 排序（对齐小程序 `list.js sortDevices`）：
-  /// ① 真实连接中的设备永远置顶 → ② 最近绑定的设备 → ③ 其余保持接口原有顺序。
+  /// ① 蓝牙版真实连接中的那台永远置顶（单连接，最多一台）→ ② 在线的 WiFi 版（2026-12-11 两类一个列表后加上，
+  /// 产品要求「在线设备在上面」）→ ③ 最近绑定的设备 → ④ 其余保持接口原有顺序。
   ///
-  /// 连接态只认 [PhotoFrameState.isDeviceActuallyConnected] 校验过的活动会话，
-  /// 不能用后端记录里的 connected 字段——那只是上一次刷新的缓存。
+  /// 蓝牙连接态只认 [PhotoFrameState.isDeviceActuallyConnected] 校验过的活动会话，
+  /// 不能用后端记录里的 connected 字段——那只是上一次刷新的缓存；WiFi 版在线取 [WifiStatusStore]（IoT 云端）。
   List<DeviceItem> _sortedDevices() {
     final recentId = RecentlyBoundDevice.instance.value;
     final indexed = <(int, DeviceItem)>[
       for (var i = 0; i < widget.state.devices.length; i++)
         (i, widget.state.devices[i]),
     ];
+    int onlineRank(DeviceItem device) {
+      if (device.isWifi) {
+        return WifiStatusStore.instance.of(device.id).online ? 1 : 0;
+      }
+      return widget.state.isDeviceActuallyConnected(device.id) ? 2 : 0;
+    }
     indexed.sort((a, b) {
-      final ac = widget.state.isDeviceActuallyConnected(a.$2.id) ? 1 : 0;
-      final bc = widget.state.isDeviceActuallyConnected(b.$2.id) ? 1 : 0;
+      final ac = onlineRank(a.$2);
+      final bc = onlineRank(b.$2);
       if (ac != bc) {
         return bc - ac;
       }
@@ -195,7 +199,6 @@ class _DevicesPageState extends State<DevicesPage> with RouteAware {
             : '';
         _notePromotion(connectedId);
         return MyDevicesPage(
-          initialTab: widget.initialTab,
           // 首屏未出结果前显示 loading，不先闪空列表。
           loading: !state.devicesLoaded,
           loadError: state.devicesLoadError,

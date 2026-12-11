@@ -349,7 +349,7 @@ class _MineBackground extends StatelessWidget {
 }
 
 /// 个人资料卡（小程序 `.profile-card`）：底图 `mine-header-bg01.png` +
-/// 头像 `mine-header.jpg`（112rpx≈56）+ 昵称/ID + 右侧箭头。
+/// 头像（默认 `default-avatar.png`，112rpx≈56）+ 昵称/ID + 右侧箭头。
 class _ProfileCard extends StatelessWidget {
   const _ProfileCard({
     required this.nickName,
@@ -445,7 +445,7 @@ class _ProfileCard extends StatelessWidget {
   }
 }
 
-/// 个人资料卡头像（`mine-header.jpg`，112rpx≈56 圆形）。
+/// 个人资料卡头像（默认 `default-avatar.png`，2026-12-11 换成产品给的星宝默认头像；112rpx≈56 圆形）。
 class _Avatar extends StatelessWidget {
   const _Avatar({this.avatarUrl = ''});
 
@@ -478,7 +478,7 @@ class _Avatar extends StatelessWidget {
 
   Widget _defaultAvatar() {
     return Image.asset(
-      'assets/images/mine-header.jpg',
+      'assets/images/default-avatar.png',
       fit: BoxFit.cover,
       errorBuilder: (context, error, stackTrace) {
         return Container(

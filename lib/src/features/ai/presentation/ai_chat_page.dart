@@ -2708,7 +2708,8 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
         padding: const EdgeInsets.fromLTRB(18, 42, 18, 15),
         child: Column(
           children: [
-            const AiIcon('assets/images/ai-welcome-star.png', size: 105),
+            // 星宝形象（2026-12-11 换成产品给的 AI-LOGO，同小程序；原橙色星星 ai-welcome-star.png 已删）
+            const AiIcon('assets/images/ai-logo.png', size: 105),
             const SizedBox(height: 7),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,

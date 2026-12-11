@@ -332,7 +332,7 @@ class _WifiDeviceDetailPageState extends State<WifiDeviceDetailPage> {
                 : null,
           ),
           divider,
-          // 固件升级（2026-11-02 同小程序）：右侧当前固件版本（读不到「--」）；有新版本亮红点；本机有进行中的升级显示「升级中」
+          // 版本升级（2026-11-02 同小程序；2026-12-11 由「固件升级」改名）：右侧当前固件版本（读不到「--」）；有新版本亮红点；本机有进行中的升级显示「升级中」
           Builder(
             builder: (context) {
               final firmware = wifiFirmwareVersion(status.info);
@@ -382,7 +382,8 @@ class _WifiDeviceDetailPageState extends State<WifiDeviceDetailPage> {
             fallbackIcon: Icons.cleaning_services_outlined,
             label: l10n.devClearAll,
             labelColor: const Color(0xFFFF6A20),
-            value: l10n.devClearAllValue,
+            // 右侧说明文案 2026-12-11 去掉（同小程序 / 蓝牙版详情），只留箭头
+            value: '',
             onTap: () {
               if (!_isOwner) {
                 return; // 接收者 / 身份还没查到：点了无反应
@@ -407,7 +408,7 @@ class _WifiDeviceDetailPageState extends State<WifiDeviceDetailPage> {
             fallbackIcon: Icons.link_off_rounded,
             label: l10n.devUnbindDevice,
             labelColor: const Color(0xFFFF3045),
-            value: l10n.devUnbindDeviceValue,
+            value: '',
             onTap: () => startWifiUnbindFlow(context, widget.state, _device),
           ),
         ],

@@ -49,7 +49,7 @@ class _RegisterPageState extends State<RegisterPage> {
   // 各字段独立的校验错误：点「注册」时统一判定，重新输入即清除对应项。
   bool _emailError = false;
   bool _codeError = false;
-  // 密码不符合规则（6-12 位且同时含数字与英文字母），就地在密码行下方提示。
+  // 密码不符合规则（6-20 位且同时含数字与英文字母），就地在密码行下方提示。
   bool _ruleError = false;
   bool _mismatchError = false;
 
@@ -60,9 +60,9 @@ class _RegisterPageState extends State<RegisterPage> {
   Timer? _timer;
 
   static final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
-  // 密码规则：6-12 位，必须同时包含数字和英文字母，且只允许数字/字母。
+  // 密码规则：6-20 位（2026-12-11 由 6-12 放宽，产品反馈太短），必须同时包含数字和英文字母，且只允许数字/字母。
   static final _passwordPattern = RegExp(
-    r'^(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9]{6,12}$',
+    r'^(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9]{6,20}$',
   );
 
   @override
@@ -374,7 +374,7 @@ class _RegisterPageState extends State<RegisterPage> {
             ),
           ),
           const SizedBox(height: 16),
-          // 密码（占位提示密码规则：6-12位数字+英文）。
+          // 密码（占位提示密码规则：6-20位数字+英文）。
           SizedBox(
             height: 56,
             child: AuthPillTextField(

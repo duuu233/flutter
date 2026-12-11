@@ -350,7 +350,7 @@ String _batteryIconAsset(int level) {
 /// 顶部用户头像（小程序 `.avatar-btn`：72rpx=36 白底圆形）。
 ///
 /// 优先显示真实头像 [avatarUrl]（网络图，对齐小程序 `home.js loadUserAvatar`）；无地址 /
-/// 加载失败时回退本地 `mine-header.jpg`，再失败回退占位图标。[onTap] 非空时可点（换头像上传）。
+/// 加载失败时回退本地默认头像 `default-avatar.png`（2026-12-11 前为 `mine-header.jpg`），再失败回退占位图标。[onTap] 非空时可点（换头像上传）。
 class _Avatar extends StatelessWidget {
   const _Avatar({this.avatarUrl, this.localPath, this.onTap});
 
@@ -384,7 +384,7 @@ class _Avatar extends StatelessWidget {
               )
             : url.isEmpty
             ? Image.asset(
-                'assets/images/mine-header.jpg',
+                'assets/images/default-avatar.png',
                 fit: BoxFit.cover,
                 errorBuilder: (context, error, stackTrace) => _fallback(),
               )
@@ -395,7 +395,7 @@ class _Avatar extends StatelessWidget {
                 memCacheWidth: (36 * MediaQuery.devicePixelRatioOf(context))
                     .round(),
                 errorWidget: (context, imageUrl, error) => Image.asset(
-                  'assets/images/mine-header.jpg',
+                  'assets/images/default-avatar.png',
                   fit: BoxFit.cover,
                   errorBuilder: (context, error, stackTrace) => _fallback(),
                 ),
@@ -568,7 +568,7 @@ class _DeviceCarousel extends StatefulWidget {
   final String activeDeviceId;
   final ValueChanged<DeviceItem> onChanged;
 
-  /// 点卡片进设备列表：带上点的是哪台（2026-11-12 同小程序：列表默认停在这台所属的 WiFi版 / 蓝牙版 Tab）。
+  /// 点卡片：带上点的是哪台，直接进这台的设备详情（2026-12-11 同小程序；原 2026-11-12 起进设备列表并停在对应 Tab）。
   final ValueChanged<DeviceItem> onOpenDevice;
   final ValueChanged<DeviceItem> onConnectDevice;
 
@@ -807,16 +807,16 @@ class _ConnectedDeviceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 「进设备列表」的透明手势层压在内容**下方**，卡内「连接蓝牙」按钮(opaque)自己拦截点击。
+    // 「进设备详情」（2026-12-11 前为进设备列表）的透明手势层压在内容**下方**，卡内「连接蓝牙」按钮(opaque)自己拦截点击。
     // 不再用「整卡 GestureDetector 外层包裹」——那样与按钮的 GestureDetector 嵌套竞争，
-    // 某些布局/裁剪下整卡手势会盖过按钮，点「连接蓝牙」反而跳进设备列表（用户反馈的 bug）。
+    // 某些布局/裁剪下整卡手势会盖过按钮，点「连接蓝牙」反而跳进设备列表（当时的用户反馈 bug）。
     return Stack(
       clipBehavior: Clip.none,
       fit: StackFit.expand,
       children: [
         // 玻璃卡面（小程序 `.carousel-glass`）：投影 + 毛玻璃 + 24 圆角，**不铺底色**。
         const Positioned.fill(child: _CardGlass()),
-        // 整卡点击（非按钮区域）进设备列表：透明手势层，压在内容之下、背景之上。
+        // 整卡点击（非按钮区域）进设备详情：透明手势层，压在内容之下、背景之上。
         // 上方的连接按钮(opaque)会拦截落在自己身上的点击，不会漏到这层。
         Positioned.fill(
           child: GestureDetector(

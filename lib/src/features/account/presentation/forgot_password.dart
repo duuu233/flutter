@@ -31,14 +31,14 @@ class _ForgotPasswordState extends State<ForgotPassword> {
   bool _sendingCode = false;
   // 两次密码不一致：就地在确认密码行下方提示（原来只弹 2 秒 toast），输入即清除。
   bool _showMismatch = false;
-  // 新密码不符合规则（6-12 位且同时含数字与英文字母），就地在密码行下方提示。
+  // 新密码不符合规则（6-20 位且同时含数字与英文字母），就地在密码行下方提示。
   bool _showRuleError = false;
   Timer? _timer;
 
   static final _emailPattern = RegExp(r'^[^\s@]+@[^\s@]+\.[^\s@]+$');
-  // 密码规则：6-12 位，必须同时包含数字和英文字母，且只允许数字/字母。
+  // 密码规则：6-20 位（2026-12-11 由 6-12 放宽，产品反馈太短），必须同时包含数字和英文字母，且只允许数字/字母。
   static final _passwordPattern = RegExp(
-    r'^(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9]{6,12}$',
+    r'^(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9]{6,20}$',
   );
 
   @override
@@ -96,7 +96,7 @@ class _ForgotPasswordState extends State<ForgotPassword> {
               FigmaAccountField(
                 label: l10n.accPassword,
                 controller: _passwordController,
-                // 密码规则占位提示（6-12位数字+英文），登录页不展示。
+                // 密码规则占位提示（6-20位数字+英文），登录页不展示。
                 hintText: l10n.accPasswordRuleHint,
                 obscureText: true,
                 // 密码行错误优先级：规则不符 > 两次不一致。

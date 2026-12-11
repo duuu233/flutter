@@ -125,7 +125,7 @@ extension WifiL10n on AppL10n {
   );
   String get wifiErrRelogin => pick(
     '登录已失效，请重新登录',
-    'Your session has expired. Please sign in again.',
+    'Your session has expired. Please log in again.',
     'ログインの有効期限が切れました。再度ログインしてください',
   );
   String get wifiErrMqtt => pick(
@@ -292,13 +292,18 @@ extension WifiL10n on AppL10n {
   // 逐张列表文案跟着进度条阶段（2026-11-06 同小程序）
   String get wifiCastItemUploading => pick('上传中', 'Uploading', 'アップロード中');
   String get wifiCastItemProcessing => pick('处理中', 'Processing', '処理中');
-  String wifiCastPageIndex(int current, int total) =>
-      pick('第 $current / $total 张', '$current / $total', '$current / $total 枚目');
   String wifiCastItemNo(int index) => pick('第 $index 张', 'Photo $index', '$index 枚目');
-  String get wifiCastNote => pick(
-    '进度含图片上传与处理；发送后设备会自行下载并刷新屏幕，多张时只在最后一张刷屏',
-    'Progress covers uploading and processing. After sending, the device downloads and refreshes the screen; with several photos it refreshes only on the last one.',
-    '進捗にはアップロードと処理が含まれます。送信後、デバイスがダウンロードして画面を更新します。複数枚の場合は最後の1枚でのみ更新します',
+  // 2026-12-11 版式改成与蓝牙版投屏页一致（同小程序）：删除 `wifiCastPageIndex`（「第 x / y 张」改由进度条右侧张数表达）
+  // 与 `wifiCastNote`（进度条下的灰字说明），四步步骤卡改为下面两条文字备注。
+  String get wifiCastTip1 => pick(
+    '投屏过程请保持手机亮屏，电子纸设备网络正常',
+    'Keep your phone screen on and make sure the e-paper device stays online while casting.',
+    'キャスト中はスマホの画面を点灯したまま、電子ペーパーのネットワークを正常に保ってください。',
+  );
+  String get wifiCastTip2 => pick(
+    '图片在我的上传中可继续操作',
+    'You can keep working with photos in My Uploads.',
+    '「マイアップロード」で写真の操作を続けられます。',
   );
   String get wifiCastRetryFailed => pick('重试未成功的', 'Retry unsuccessful', '失敗分を再試行');
   String get wifiCastDone => pick('完成', 'Done', '完了');
@@ -686,8 +691,8 @@ extension WifiL10n on AppL10n {
     'PLAY_STORAGE_ERROR' => pick('投屏失败：设备存储异常', 'Cast failed: device storage error', 'キャスト失敗：デバイスのストレージエラー'),
     'PLAY_FAILED' => pick('投屏失败', 'Cast failed', 'キャスト失敗'),
     // 2026-11-02（前端对接文档 20261031 第四节）：只在设备重启后服务端确认版本时发
-    'OTA_SUCCESS' => pick('固件升级成功', 'Firmware updated', 'ファームウェアを更新しました'),
-    'OTA_FAILED' => pick('固件升级失败', 'Firmware update failed', 'ファームウェアの更新に失敗しました'),
+    'OTA_SUCCESS' => pick('版本升级成功', 'Firmware updated', 'ファームウェアを更新しました'),
+    'OTA_FAILED' => pick('版本升级失败', 'Firmware update failed', 'ファームウェアの更新に失敗しました'),
     // 2026-11-05（对接文档 20261105 10.2，同小程序）：到点该推轮播但设备不在线 / 下发失败
     'CAROUSEL_NOT_SENT' => pick('轮播未发送成功', 'Slideshow not sent', 'スライドショーを送信できませんでした'),
     'EXCEPTION_UP_PARSE' => pick('设备上报数据解析失败', 'Failed to parse device data', 'デバイスのデータを解析できませんでした'),
@@ -701,7 +706,8 @@ extension WifiL10n on AppL10n {
   };
 
   // ── WiFi 版固件升级（2026-11-02，同小程序 wifi-ota）──
-  String get wifiOtaTitle => pick('固件升级', 'Firmware update', 'ファームウェア更新');
+  // 2026-12-11「固件升级」改名「版本升级」（同小程序与蓝牙版 devOtaUpgrade）
+  String get wifiOtaTitle => pick('版本升级', 'Version update', 'バージョンアップデート');
   String get wifiOtaInProgress => pick('升级中', 'Updating', '更新中');
   String get wifiOtaChecking => pick('检测版本中', 'Checking version', 'バージョンを確認中');
   String get wifiOtaCheckingHint => pick('正在检查固件版本，请稍候…', 'Checking the firmware version…', 'ファームウェアのバージョンを確認しています…');
@@ -768,7 +774,7 @@ extension WifiL10n on AppL10n {
     'Waiting for the device to restart. The result will be sent to the message center.',
     'デバイスの再起動待ちです。結果はメッセージセンターでお知らせします。',
   );
-  String get wifiOtaSuccessHint => pick('设备已重启，固件升级成功', 'The device restarted. Firmware updated.', 'デバイスが再起動し、ファームウェアを更新しました');
+  String get wifiOtaSuccessHint => pick('设备已重启，版本升级成功', 'The device restarted. Firmware updated.', 'デバイスが再起動し、ファームウェアを更新しました');
   String get wifiOtaBusyTip => pick('设备正在升级，请稍候', 'The device is updating. Please wait.', 'デバイスを更新中です。しばらくお待ちください。');
   String get wifiOtaBusyHint => pick(
     '设备已有进行中的升级任务，结果将通过消息中心通知您',

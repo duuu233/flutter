@@ -333,6 +333,7 @@ class AppL10n {
       _pick('语种设置已保存', 'Language settings saved', '言語設定を保存しました');
 
   // ── 账号 ──
+  // 2026-12-11 英文里的「Sign in」一律改为「Log in」（产品要求，含 signing in / signed in / sign-in 的变体）；Sign up 不动。
   String get accAgreementRequired => _pick(
     '请先阅读并同意用户协议和隐私政策',
     'Please read and agree to the User Agreement and Privacy Policy first',
@@ -344,10 +345,10 @@ class AppL10n {
     'WeChatログインはまだご利用いただけません',
   );
   String get accWechatLogin =>
-      _pick('微信授权登录', 'Sign in with WeChat', 'WeChatでログイン');
+      _pick('微信授权登录', 'Log in with WeChat', 'WeChatでログイン');
   String get accWechatNotInstalled => _pick(
     '请先安装微信后再使用微信授权登录。',
-    'Please install WeChat before signing in with WeChat.',
+    'Please install WeChat before logging in with WeChat.',
     'WeChatをインストールしてからWeChatログインをご利用ください。',
   );
   String get accWechatCanceled => _pick(
@@ -362,7 +363,7 @@ class AppL10n {
   );
   String get accWechatVersionUnsupported => _pick(
     '当前微信版本不支持授权登录。',
-    'This WeChat version does not support sign-in.',
+    'This WeChat version does not support login.',
     'このWeChatバージョンはログインに対応していません。',
   );
   String get accWechatTimeout => _pick(
@@ -375,7 +376,7 @@ class AppL10n {
   /// 邮箱登录**不弹**成功提示（界面切到主壳层本身就是反馈），微信这条是特例——
   /// 中间去了一趟微信客户端再跳回来，用户需要一句确认「这趟走通了」。
   String get accWechatLoginSuccess =>
-      _pick('授权登录成功', 'Signed in with WeChat', 'WeChatでログインしました');
+      _pick('授权登录成功', 'Logged in with WeChat', 'WeChatでログインしました');
   String get accWechatAuthFailed => _pick(
     '微信授权失败，请稍后重试',
     'WeChat authorization failed, please try again later',
@@ -387,7 +388,7 @@ class AppL10n {
   /// 对齐小程序 `pages/login` 的 `login-transition` 全屏过渡层：微信登录中途要切到微信
   /// 客户端再跳回来，回来时链路还没走完（code 换 userToken），必须有一层明确的「登录中」
   /// 盖住整页——原来只在微信图标里转个小圈，回到 App 时看着就像什么都没发生。
-  String get accWechatLoggingIn => _pick('登录中…', 'Signing in…', 'ログイン中…');
+  String get accWechatLoggingIn => _pick('登录中…', 'Logging in…', 'ログイン中…');
   String get accEmailHint => _pick('请输入邮箱', 'Enter email', 'メールアドレスを入力');
   String get accEmailInvalid => _pick(
     '请输入正确的邮箱地址',
@@ -400,19 +401,20 @@ class AppL10n {
       _pick('密码不能为空', 'Password cannot be empty', 'パスワードは空にできません');
   // 密码规则（注册 / 忘记密码 / 修改密码设置新密码时用；登录页不校验规则）。
   // 2026-12-10「请输入」改「请设置」（用户要求）：这几处都是设新密码；英 / 日原本就不带「输入」，不动。
+  // 2026-12-11 长度 6-12 放宽为 6-20（产品反馈「密码长度太短」，注册 / 忘记密码 / 修改密码三处同步）。
   String get accPasswordRuleHint =>
-      _pick('请设置6-12位数字加英文密码', '6-12 chars, letters/numbers', '6〜12桁の英数字');
+      _pick('请设置6-20位数字加英文密码', '6-20 chars, letters/numbers', '6〜20桁の英数字');
   String get accPasswordRuleError => _pick(
-    '密码需为6-12位数字和英文字母组合，不支持符号',
-    'Password must be 6-12 characters and contain both letters and digits. Symbols are not supported.',
-    'パスワードは英字と数字を含む6〜12桁で入力してください（記号は使用できません）',
+    '密码需为6-20位数字和英文字母组合，不支持符号',
+    'Password must be 6-20 characters and contain both letters and digits. Symbols are not supported.',
+    'パスワードは英字と数字を含む6〜20桁で入力してください（記号は使用できません）',
   );
   String get accForgotPasswordLink =>
       _pick('忘记密码?', 'Forgot password?', 'パスワードをお忘れですか？');
   String get accWelcome => _pick('欢迎使用', 'Welcome to', 'ようこそ');
   String get accLoginSubtitle => _pick(
     '使用邮箱密码登录或注册',
-    'Sign in or sign up with your email and password',
+    'Log in or sign up with your email and password',
     'メールアドレスとパスワードでログインまたは登録',
   );
   String get accLoginButton => _pick('登 录', 'Log In', 'ログイン');
@@ -659,17 +661,14 @@ class AppL10n {
     'Keep the screen on and stay near the e-paper device while casting.',
     'キャスト中は画面を点灯したまま、電子ペーパーから離れないでください。',
   );
+  // 2026-12-11（同小程序 result 页）：删去原第 2 条「批量投屏如果意外中断，请前往图库主动刷新屏幕」，
+  // 原第 3 条「投屏记录」改「我的上传」后顺延为第 2 条，原第 4 条顺延为第 3 条。
   String get castProgressTip2 => _pick(
-    '批量投屏如果意外中断，请前往图库主动刷新屏幕',
-    'If a batch cast is interrupted, refresh the screen from the gallery.',
-    '一括キャストが中断された場合は、ギャラリーから画面を更新してください。',
+    '图片在我的上传中可继续操作',
+    'You can keep working with photos in My Uploads.',
+    '「マイアップロード」で写真の操作を続けられます。',
   );
   String get castProgressTip3 => _pick(
-    '图片在投屏记录中可继续操作',
-    'You can keep working with photos in the cast history.',
-    'キャスト履歴で写真の操作を続けられます。',
-  );
-  String get castProgressTip4 => _pick(
     '投屏完成后电子纸设备会自动刷新，刷新期间电子纸设备繁忙无法投屏，请等待刷新结束',
     'After casting, the e-paper device refreshes automatically. It stays busy and cannot cast during the refresh, so please wait until it finishes.',
     'キャスト完了後、電子ペーパーは自動的に更新されます。更新中はビジー状態でキャストできませんので、完了までお待ちください。',
@@ -1209,6 +1208,10 @@ class AppL10n {
       _pick('调用手机相机拍照', 'Take a photo with your camera', 'スマホのカメラで撮影');
   String get cresMethodAlbumDesc =>
       _pick('从手机相册选择照片', 'Choose a photo from your album', 'アルバムから写真を選択');
+  // 投屏结果页「继续投屏」弹层的第三项（2026-12-11，同小程序）
+  String get cresMethodGallery => _pick('官方图库', 'Official Gallery', '公式ギャラリー');
+  String get cresMethodGalleryDesc =>
+      _pick('从官方图库选择图片', 'Choose an image from the official gallery', '公式ギャラリーから画像を選択');
   String get cresFailedTitle => _pick('投屏失败', 'Casting Failed', 'キャスト失敗');
   String get cresFailedDesc => _pick(
     '电子纸设备连接中断，请检查电子纸设备状态后重试',
@@ -1506,13 +1509,23 @@ class AppL10n {
   /// 设备可存放的照片数量，文案由「设备内存」改为「最大照片数量」。
   /// 2026-08-01 曾改为「最大照片数量-已使用」+ 值 `上限-已用`；2026-08-02 产品定稿：
   /// 行名回到「最大照片数量」，已用与上限全部挪进右侧值里，写成分数式 `已用/上限`（如 8/51）。
+  /// 2026-12-11 详情页改版（同小程序）：行名改为「照片存储」，值不变。
   /// 行文案与取值口径必须成对，改一个要改另一个（值见 device_details_page.dart）。
   String get devMaxPhotoCount =>
-      _pick('最大照片数量', 'Max Photos', '最大写真枚数', '最大照片數量');
+      _pick('照片存储', 'Photo Storage', '写真の保存数', '照片儲存');
+
+  /// 详情页改版（2026-12-11，同小程序 detail.wxml）：顶部设备卡下面的「设备连接状态」一行，
+  /// 以及下面三张卡片的标题。
+  String get devConnectionStatus => _pick('设备连接状态', 'Connection Status', '接続状態');
+  String get devSectionDisplayPlayback =>
+      _pick('显示与播放设置', 'Display & Playback', '表示と再生の設定');
+  String get devSectionInfo => _pick('设备信息', 'Device Info', 'デバイス情報');
+  String get devSectionManage => _pick('设备管理', 'Device Management', 'デバイス管理');
 
   /// 设备详情里那一行。2026-08-28 中文由「OTA升级」改为「固件升级」，与小程序
-  /// `detail.wxml` 的行文案一字一致（英/日本来就是 Firmware Update / ファームウェア更新口径）。
-  String get devOtaUpgrade => _pick('固件升级', 'Firmware Update', 'ファームウェア更新');
+  /// `detail.wxml` 的行文案一字一致；2026-12-11 产品要求「固件升级」统一改为「版本升级」（同小程序），
+  /// 英 / 日同步改为 Version Update / バージョンアップデート（升级页标题、提醒框标题同口径）。
+  String get devOtaUpgrade => _pick('版本升级', 'Version Update', 'バージョンアップデート');
   String devFirmwareNewVersion(String version) => _pick(
     '发现新版本 $version',
     'New version $version available',
@@ -1526,11 +1539,8 @@ class AppL10n {
   String get devClearAll => _pick('一键清空', 'Clear All', '一括消去');
   String get devClearing => _pick('清空中…', 'Clearing…', '消去中…');
   String get devCleared => _pick('已清空', 'Cleared', '消去しました');
-  String get devClearAllValue => _pick(
-    '清空电子纸设备及小程序/APP内的照片',
-    'Erase the photos on the e-paper device and in the Mini Program / App',
-    '電子ペーパーとミニプログラム／アプリ内の写真を消去',
-  );
+  // 2026-12-11 删除：`devClearAllValue`「清空电子纸设备及小程序/APP内的照片」——详情页（蓝牙 / WiFi）
+  // 「一键清空」行右侧的说明文案按产品要求去掉（同小程序）。
 
   /// 一键清空第一步的取消键（对齐小程序「再想想」）。
   String get devThinkAgain => _pick('再想想', 'Not now', 'もう一度考える');
@@ -1539,11 +1549,7 @@ class AppL10n {
   //   · 解除绑定 = 只解除账号关系，设备上的照片保留；
   //   · 删除设备 = 一键清空 + 断开连接 + 解除绑定（需已连接）。
   String get devUnbindDevice => _pick('解除绑定', 'Unbind Device', 'ペアリング解除');
-  String get devUnbindDeviceValue => _pick(
-    '解除绑定电子纸设备，保留照片',
-    'Unbind the e-paper device and keep its photos',
-    '電子ペーパーのペアリングを解除し、写真は保持',
-  );
+  // 2026-12-11 删除：`devUnbindDeviceValue`「解除绑定电子纸设备，保留照片」——同上，「解除绑定」行右侧说明去掉。
   String get devUnbindDeviceMessage => _pick(
     '解除绑定后，电子纸设备上的照片将保留，您可以稍后重新绑定电子纸设备。',
     'After unbinding, photos on the e-paper device are kept and you can pair it again later.',
@@ -1598,7 +1604,7 @@ class AppL10n {
   // ── OTA 升级 ──
   String get otaTitle => _pick('OTA升级', 'OTA Update', 'OTAアップデート');
   String get otaFirmwareUpgrade =>
-      _pick('固件升级', 'Firmware Update', 'ファームウェア更新');
+      _pick('版本升级', 'Version Update', 'バージョンアップデート');
   String get otaAlreadyLatestContent => _pick(
     '当前固件已是最新版本',
     'Your firmware is already up to date.',
@@ -1691,7 +1697,7 @@ class AppL10n {
 
   // ── OTA 升级中退出确认（PopScope 拦截）──────────────────────────────
   String get otaExitConfirmTitle =>
-      _pick('固件升级中', 'Upgrade in Progress', 'アップグレード中');
+      _pick('版本升级中', 'Upgrade in Progress', 'アップグレード中');
   String get otaExitConfirmContent => _pick(
     '现在退出将中断固件传输，升级会失败并需要重新开始。确定要退出吗？',
     'Leaving now will interrupt the firmware transfer; the upgrade will fail and must be restarted. Leave anyway?',
@@ -1776,7 +1782,7 @@ class AppL10n {
   );
 
   String get otaPreparingDesc => _pick(
-    '正在准备固件升级，请保持电子纸设备已开机并靠近手机…',
+    '正在准备版本升级，请保持电子纸设备已开机并靠近手机…',
     'Preparing the firmware update. Keep the e-paper device powered on and close to your phone…',
     'ファームウェア更新を準備しています。電子ペーパーの電源を入れたまま、スマホの近くに置いてください…',
   );
@@ -1797,7 +1803,7 @@ class AppL10n {
   String get otaStageTransferring =>
       _pick('固件传输中', 'Transferring firmware…', 'ファームウェアを転送中…');
   String get otaStageUpgrading =>
-      _pick('固件升级中', 'Updating firmware…', 'ファームウェアを更新中…');
+      _pick('版本升级中', 'Updating firmware…', 'ファームウェアを更新中…');
 
   // ── 进度条下方那一行说明（progress-note）───────────────────────────────
   //

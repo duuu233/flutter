@@ -36,9 +36,9 @@ class _ModifyPasswordState extends State<ModifyPassword> {
   bool _sendingCode = false;
   Timer? _timer;
 
-  // 密码规则：6-12 位，必须同时包含数字和英文字母，且只允许数字/字母。
+  // 密码规则：6-20 位（2026-12-11 由 6-12 放宽，产品反馈太短），必须同时包含数字和英文字母，且只允许数字/字母。
   static final _passwordPattern = RegExp(
-    r'^(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9]{6,12}$',
+    r'^(?=.*[A-Za-z])(?=.*[0-9])[A-Za-z0-9]{6,20}$',
   );
 
   @override
@@ -88,7 +88,7 @@ class _ModifyPasswordState extends State<ModifyPassword> {
               FigmaAccountField(
                 label: l10n.accNewPassword,
                 controller: _newPasswordController,
-                // 密码规则占位提示（6-12位数字+英文），登录页不展示。
+                // 密码规则占位提示（6-20位数字+英文），登录页不展示。
                 hintText: l10n.accPasswordRuleHint,
                 obscureText: true,
               ),
