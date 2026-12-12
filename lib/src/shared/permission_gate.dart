@@ -1,3 +1,4 @@
+import 'package:flutter/foundation.dart' show TargetPlatform, defaultTargetPlatform;
 import 'package:flutter/material.dart';
 
 import '../native_device_api.dart';
@@ -15,55 +16,100 @@ import 'widgets/app_dialog.dart';
 class PermissionGate {
   PermissionGate._();
 
-  /// 蓝牙权限（Android 12+「附近设备」；Android 11- 含定位）+ 蓝牙开关。
+  /// 搜索 / 连接设备前的分层检查（2026-12-12，同小程序四层，APP 只有前两层，见 [BleScanBlock]）：
+  /// 1 系统总开关（蓝牙；安卓 6~11 还有定位）/ 2 系统给 BoltStar 的权限（蓝牙或「附近设备」；安卓 6~11 还有定位）。
   ///
   /// 供「连接 / 投屏自动连接」等设备操作在弹 loading **之前**调用：
-  /// 授权框先单独出现，全就绪才开始设备操作；拒绝 / 蓝牙未开则弹引导框并返回 false。
-  /// （绑定流程页有自己的分阶段处理，见 bind_device_flow.dart。）
+  /// 授权框先单独出现，全就绪才开始设备操作；不满足则按层弹引导框并返回 false。
+  /// 绑定流程页走同一套判断与提示（[showBleScanBlockGuide]），只是页面状态自己管。
   static Future<bool> ensureBleReady(BuildContext context) async {
     // requestBluetoothPermissions 内部已兜异常（通道缺失返回全 false）。
     final status = await NativeDeviceApi.requestBluetoothPermissions();
     if (!context.mounted) {
       return false;
     }
-    final l10n = AppL10n.of(context);
-    if (!status.bluetoothPermissionGranted) {
-      await showPermissionGuideDialog(
-        context,
-        title: l10n.bindBtPermissionTitle,
-        message: l10n.permBleConnectMessage,
-        actionLabel: l10n.bindGoSettings,
-        onAction: NativeDeviceApi.openAppSettings,
-      );
-      return false;
+    final block = status.scanBlock;
+    if (block == null) {
+      return true;
     }
-    if (!status.bluetoothEnabled) {
-      await showPermissionGuideDialog(
-        context,
-        title: l10n.bindBtOffTitle,
-        message: l10n.permBtOffConnectMessage,
-        actionLabel: l10n.bindGoOpenBt,
-        onAction: NativeDeviceApi.openBluetoothSettings,
-      );
-      return false;
-    }
-    return true;
+    await showBleScanBlockGuide(context, block, status: status);
+    return false;
   }
 }
 
-/// 权限被拒 / 蓝牙未开的引导弹窗：「取消 / 去设置（或去打开蓝牙）」。
+/// 按层提示（2026-12-12）：每层说清楚是哪个开关 / 哪项权限，并给直达入口——
+/// 第 1 层「去打开」系统蓝牙 / 定位设置页（iOS 没有直达系统蓝牙开关的入口，只说明，不给按钮）；
+/// 第 2 层「去设置」本 App 的系统权限页。
+Future<void> showBleScanBlockGuide(
+  BuildContext context,
+  BleScanBlock block, {
+  DevicePermissionStatus? status,
+}) async {
+  final l10n = AppL10n.of(context);
+  final android = defaultTargetPlatform == TargetPlatform.android;
+  switch (block) {
+    case BleScanBlock.systemBluetoothOff:
+      if (!android) {
+        await showAppNoticeDialog(
+          context,
+          title: l10n.permSystemBluetoothOffTitle,
+          message: l10n.permSystemBluetoothOffMessage,
+          icon: Icons.bluetooth_disabled_rounded,
+        );
+        return;
+      }
+      await showPermissionGuideDialog(
+        context,
+        title: l10n.permSystemBluetoothOffTitle,
+        message: l10n.permSystemBluetoothOffMessage,
+        actionLabel: l10n.permGoTurnOn,
+        onAction: NativeDeviceApi.openBluetoothSettings,
+        icon: Icons.bluetooth_disabled_rounded,
+      );
+    case BleScanBlock.systemLocationOff:
+      await showPermissionGuideDialog(
+        context,
+        title: l10n.permSystemLocationOffTitle,
+        message: l10n.permSystemLocationOffMessage,
+        actionLabel: l10n.permGoTurnOn,
+        onAction: NativeDeviceApi.openLocationSettings,
+        icon: Icons.location_off_outlined,
+      );
+    case BleScanBlock.appBluetoothDenied:
+      // 安卓 12+ 的蓝牙扫描权限叫「附近设备」；安卓 6~11（需要定位的那批）与 iOS 叫「蓝牙」
+      final nearby = android && !(status?.locationRequiredForScan ?? false);
+      await showPermissionGuideDialog(
+        context,
+        title: l10n.permAppBluetoothDeniedTitle,
+        message: l10n.permAppDeniedMessage(nearby ? l10n.permItemNearbyDevices : l10n.permItemBluetooth),
+        actionLabel: l10n.bindGoSettings,
+        onAction: NativeDeviceApi.openAppSettings,
+      );
+    case BleScanBlock.appLocationDenied:
+      await showPermissionGuideDialog(
+        context,
+        title: l10n.permAppLocationDeniedTitle,
+        message: l10n.permAppDeniedMessage(l10n.permItemLocation),
+        actionLabel: l10n.bindGoSettings,
+        onAction: NativeDeviceApi.openAppSettings,
+      );
+  }
+}
+
+/// 权限被拒 / 开关未开的引导弹窗：「取消 / 去设置（或去打开）」。
 Future<void> showPermissionGuideDialog(
   BuildContext context, {
   required String title,
   required String message,
   required String actionLabel,
   required Future<void> Function() onAction,
+  IconData icon = Icons.lock_outline_rounded,
 }) async {
   final go = await showAppConfirmDialog(
     context,
     title: title,
     message: message,
-    icon: Icons.lock_outline_rounded,
+    icon: icon,
     confirmLabel: actionLabel,
   );
   if (go != true) {

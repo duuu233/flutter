@@ -11,6 +11,7 @@ import android.content.pm.PackageManager
 import android.graphics.Bitmap
 import android.graphics.BitmapFactory
 import android.graphics.Matrix
+import android.location.LocationManager
 import android.media.ExifInterface
 import android.net.Uri
 import android.net.wifi.WifiManager
@@ -124,6 +125,11 @@ class MainActivity : FlutterActivity() {
             }
             "openBluetoothSettings" -> {
                 startActivity(Intent(Settings.ACTION_BLUETOOTH_SETTINGS))
+                result.success(null)
+            }
+            // 手机定位服务总开关所在的系统页（2026-12-12，搜索设备前四层检查的第 1 层；只有 Android 6~11 扫蓝牙需要定位开着）
+            "openLocationSettings" -> {
+                startActivity(Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS))
                 result.success(null)
             }
             "openAppSettings" -> {
@@ -564,7 +570,26 @@ class MainActivity : FlutterActivity() {
             "bluetoothPermissionGranted" to bluetoothPermissionGranted,
             "locationPermissionGranted" to isGranted(Manifest.permission.ACCESS_FINE_LOCATION),
             "cameraPermissionGranted" to isGranted(Manifest.permission.CAMERA),
+            // 搜索设备前四层检查（2026-12-12）：Android 6~11 扫蓝牙要定位权限，且定位服务总开关关着时
+            // 扫描会静默返回空列表；Android 12+ 用 BLUETOOTH_SCAN(neverForLocation)，两样都不需要。
+            "locationRequiredForScan" to (Build.VERSION.SDK_INT < Build.VERSION_CODES.S),
+            "locationServiceEnabled" to isLocationServiceEnabled(),
         )
+    }
+
+    /** 手机定位服务总开关是否打开；读不到按打开处理（不因读取失败拦住搜索）。 */
+    private fun isLocationServiceEnabled(): Boolean {
+        val manager = getSystemService(Context.LOCATION_SERVICE) as? LocationManager ?: return true
+        return try {
+            if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.P) {
+                manager.isLocationEnabled
+            } else {
+                manager.isProviderEnabled(LocationManager.GPS_PROVIDER) ||
+                    manager.isProviderEnabled(LocationManager.NETWORK_PROVIDER)
+            }
+        } catch (_: Exception) {
+            true
+        }
     }
 
     private fun bluetoothAdapter(): BluetoothAdapter? {

@@ -722,6 +722,14 @@ Logout / successful account deletion / session expiry
     shared widgets (no four-step card; two tips). Legal pages show the updated / effective dates on separate lines.
     New images: `ai-logo.png` (AI welcome) and `default-avatar.png` (default user avatar).
     See `docs/history/2026-12/2026-12-11-ui-batch-device-detail.md`.
+23. **BLE scan readiness is layered (2026-12-12, mirrors the mini program's four layers).** Before scanning /
+    connecting, `DevicePermissionStatus.scanBlock` decides: layer 1 system switches (Bluetooth; plus the
+    location service on Android 6–11, where BLE scans silently return nothing with it off), layer 2 system
+    permissions for BoltStar (Bluetooth / "Nearby devices", plus location on Android 6–11). The mini program's
+    layer 3 (WeChat → mini program) and layer 4 (no network, no coordinates) do not exist in the app — it never
+    fetches coordinates. Bluetooth "off" is only reported when permission is granted (iOS reports unavailable
+    when unauthorized). `PermissionGate.ensureBleReady` and the bind flow share `showBleScanBlockGuide`.
+    See `docs/history/2026-12/2026-12-12-ble-scan-permission-layers.md`.
 
 ## Development Rules
 

@@ -13,6 +13,7 @@ import '../../../device/serial_match.dart';
 import '../../../native_device_api.dart';
 import '../../../routes/app_routes.dart';
 import '../../../shared/l10n/app_l10n.dart';
+import '../../../shared/permission_gate.dart';
 import '../../../shared/widgets/app_dialog.dart';
 import '../../../shared/widgets/app_toast.dart';
 import '../../../shared/widgets/app_widgets.dart';
@@ -209,27 +210,13 @@ class _BindDeviceFlowPageState extends State<BindDeviceFlowPage> {
     if (!mounted) {
       return;
     }
-    if (!status.bluetoothPermissionGranted) {
-      // 用户拒绝授权：直接弹「去设置」引导框（对齐产品图3），页面落到「未发现设备」可重试。
+    // 分层检查（2026-12-12，同小程序四层，APP 只有前两层，见 BleScanBlock）：系统总开关（蓝牙；安卓 6~11 还有定位）/
+    // 系统给 BoltStar 的权限。不满足时按层弹引导框（直达对应设置页），页面落到「未发现设备」可重试。
+    // 此前只判「权限」「蓝牙开关」两样，安卓 6~11 定位总开关关着时扫描静默返回空列表，用户只看到「未发现设备」。
+    final block = status.scanBlock;
+    if (block != null) {
       setState(() => _stage = _Stage.notFound);
-      final l10n = AppL10n.of(context);
-      await _showBluetoothGuide(
-        title: l10n.bindBtPermissionTitle,
-        message: l10n.bindBtPermissionMessage,
-        actionLabel: l10n.bindGoSettings,
-        onAction: NativeDeviceApi.openAppSettings,
-      );
-      return;
-    }
-    if (!status.bluetoothEnabled) {
-      setState(() => _stage = _Stage.notFound);
-      final l10n = AppL10n.of(context);
-      await _showBluetoothGuide(
-        title: l10n.bindBtOffTitle,
-        message: l10n.bindBtOffMessage,
-        actionLabel: l10n.bindGoOpenBt,
-        onAction: NativeDeviceApi.openBluetoothSettings,
-      );
+      await showBleScanBlockGuide(context, block, status: status);
       return;
     }
     // 权限/开关全就绪，才切入「正在搜索」态开始设备操作（雷达动画 + BLE 扫描同时开始）。
@@ -514,35 +501,6 @@ class _BindDeviceFlowPageState extends State<BindDeviceFlowPage> {
       BleController.advertisingOf(result)?.deviceId,
     );
     return id.isEmpty ? '--' : id;
-  }
-
-  /// 蓝牙未开启 / 权限未授予时的引导弹窗：给一个「去设置 / 去打开蓝牙」的直达按钮
-  /// （接 [NativeDeviceApi.openBluetoothSettings] / [NativeDeviceApi.openAppSettings]，
-  ///  二者在 Android 侧已实现）。对齐小程序 showPermissionGuide 的明确引导，而非模糊 toast。
-  Future<void> _showBluetoothGuide({
-    required String title,
-    required String message,
-    required String actionLabel,
-    required Future<void> Function() onAction,
-  }) async {
-    if (!mounted) {
-      return;
-    }
-    final go = await showAppConfirmDialog(
-      context,
-      title: title,
-      message: message,
-      icon: Icons.bluetooth_disabled_rounded,
-      confirmLabel: actionLabel,
-    );
-    if (go != true) {
-      return;
-    }
-    try {
-      await onAction();
-    } catch (_) {
-      // 打开系统设置失败不阻断（如 iOS 通道未实现），用户可手动去设置。
-    }
   }
 
   /// 绑定当前选中设备（按 id），完整对齐小程序 `bind.js bindById`：

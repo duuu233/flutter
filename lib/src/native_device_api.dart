@@ -1,5 +1,25 @@
 import 'package:flutter/services.dart';
 
+/// 搜索 / 连接设备前「能不能搜」的分层结论（2026-12-12，同小程序 `utils/scan-guide.js` 的四层）。
+///
+/// 小程序的四层是：1 系统总开关 / 2 系统给「微信」的权限 / 3 微信给「这个小程序」的授权 /
+/// 4 手机网络不通、已授权但查不到位置坐标。APP 不在微信里，第 2 层就是系统给「BoltStar」的权限；
+/// 没有第 3 层；APP 从不取位置坐标（安卓 12+ 用「附近设备」权限扫，6~11 只要定位**权限**和定位开关），
+/// 所以也没有第 4 层。剩下两层四种情况，各有各的提示（见 `shared/permission_gate.dart`）。
+enum BleScanBlock {
+  /// 第 1 层：手机蓝牙总开关没开。
+  systemBluetoothOff,
+
+  /// 第 1 层：手机定位服务总开关没开（只有安卓 6~11 扫蓝牙需要，关着时扫描静默返回空列表）。
+  systemLocationOff,
+
+  /// 第 2 层：系统没给 BoltStar 蓝牙权限（安卓 12+ 叫「附近设备」）。
+  appBluetoothDenied,
+
+  /// 第 2 层：系统没给 BoltStar 定位权限（只有安卓 6~11 扫蓝牙需要）。
+  appLocationDenied,
+}
+
 class DevicePermissionStatus {
   const DevicePermissionStatus({
     required this.bluetoothAvailable,
@@ -7,6 +27,8 @@ class DevicePermissionStatus {
     required this.bluetoothPermissionGranted,
     required this.locationPermissionGranted,
     required this.cameraPermissionGranted,
+    this.locationRequiredForScan = false,
+    this.locationServiceEnabled = true,
   });
 
   final bool bluetoothAvailable;
@@ -15,8 +37,33 @@ class DevicePermissionStatus {
   final bool locationPermissionGranted;
   final bool cameraPermissionGranted;
 
-  bool get bluetoothReady =>
-      bluetoothAvailable && bluetoothEnabled && bluetoothPermissionGranted;
+  /// 本机扫蓝牙是否需要定位（安卓 6~11 为 true；安卓 12+ / iOS 为 false，原生没报时按 false）。
+  final bool locationRequiredForScan;
+
+  /// 手机定位服务总开关（原生没报或读不到时按打开处理，不因此拦住搜索）。
+  final bool locationServiceEnabled;
+
+  bool get bluetoothReady => scanBlock == null && bluetoothAvailable;
+
+  /// 第几层不满足（null = 可以搜）。
+  ///
+  /// 顺序：定位总开关（不依赖权限）→ 蓝牙总开关 → 系统给 BoltStar 的权限。蓝牙总开关只在**已授权**时判：
+  /// 没授权时系统报的蓝牙状态不可信（iOS 未授权时状态同样是「不可用」），说成「蓝牙没开」会让用户白跑一趟。
+  BleScanBlock? get scanBlock {
+    if (locationRequiredForScan && !locationServiceEnabled) {
+      return BleScanBlock.systemLocationOff;
+    }
+    if (bluetoothPermissionGranted && !bluetoothEnabled) {
+      return BleScanBlock.systemBluetoothOff;
+    }
+    if (!bluetoothPermissionGranted) {
+      // 安卓 6~11 的蓝牙权限组里含定位：缺的是定位就按「没有定位权限」说
+      return locationRequiredForScan && !locationPermissionGranted
+          ? BleScanBlock.appLocationDenied
+          : BleScanBlock.appBluetoothDenied;
+    }
+    return null;
+  }
 
   factory DevicePermissionStatus.fromMap(Map<dynamic, dynamic>? value) {
     final map = value ?? const <dynamic, dynamic>{};
@@ -26,6 +73,8 @@ class DevicePermissionStatus {
       bluetoothPermissionGranted: map['bluetoothPermissionGranted'] == true,
       locationPermissionGranted: map['locationPermissionGranted'] == true,
       cameraPermissionGranted: map['cameraPermissionGranted'] == true,
+      locationRequiredForScan: map['locationRequiredForScan'] == true,
+      locationServiceEnabled: map['locationServiceEnabled'] != false,
     );
   }
 }
@@ -212,6 +261,13 @@ class NativeDeviceApi {
   static Future<void> openAppSettings() async {
     try {
       await _channel.invokeMethod<void>('openAppSettings');
+    } catch (_) {}
+  }
+
+  /// 打开手机定位服务总开关所在的系统页（2026-12-12，只有安卓 6~11 会用到）。通道异常时静默跳过。
+  static Future<void> openLocationSettings() async {
+    try {
+      await _channel.invokeMethod<void>('openLocationSettings');
     } catch (_) {}
   }
 

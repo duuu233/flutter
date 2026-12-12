@@ -1286,26 +1286,37 @@ class AppL10n {
         '3. 電子ペーパーのBluetoothは正常に動作し、スマートフォンのBluetoothはオンですか？\n'
         '4. 電子ペーパーが遠すぎたり、遮蔽物がありませんか？',
   );
-  String get bindBtPermissionTitle =>
-      _pick('需要蓝牙权限', 'Bluetooth Permission Required', 'Bluetoothの権限が必要です');
-  String get bindBtPermissionMessage => _pick(
-    '搜索附近相框需要「蓝牙」与「附近设备」权限。请在系统设置中开启后，点「重新扫描」重试。',
-    'Searching for nearby frames requires "Bluetooth" and "Nearby devices" permissions. Please enable them in Settings, then tap "Rescan" to try again.',
-    '近くのフォトフレームを検索するには「Bluetooth」と「付近のデバイス」の権限が必要です。設定で有効にしてから「再スキャン」をタップして再試行してください。',
-  );
   String get bindGoSettings => _pick('去设置', 'Open Settings', '設定を開く');
-  String get bindBtOffTitle => _pick(
-    '请先打开手机蓝牙开关',
-    'Please Turn On Bluetooth',
-    'スマートフォンのBluetoothをオンにしてください',
+  // ── 搜索 / 连接设备前的分层提示（2026-12-12，同小程序四层；APP 只有前两层，见 BleScanBlock）──
+  // 第 1 层：系统总开关
+  String get permSystemBluetoothOffTitle =>
+      _pick('手机蓝牙未打开', 'Bluetooth Is Off', 'Bluetoothがオフです');
+  String get permSystemBluetoothOffMessage => _pick(
+    '请打开手机的蓝牙总开关（设置或下拉菜单里的「蓝牙」）后重试。',
+    'Turn on your phone\'s Bluetooth (in Settings or the quick settings panel) and try again.',
+    'スマートフォンのBluetooth（設定またはクイック設定パネル）をオンにしてから再試行してください。',
   );
-  String get bindBtOffMessage => _pick(
-    '手机蓝牙未开启，无法搜索附近相框。打开蓝牙后，点「重新扫描」重试。',
-    'Bluetooth is off, so nearby frames cannot be found. Turn on Bluetooth, then tap "Rescan" to try again.',
-    'Bluetoothがオフのため、近くのフォトフレームを検索できません。Bluetoothをオンにしてから「再スキャン」をタップして再試行してください。',
+  String get permSystemLocationOffTitle =>
+      _pick('手机定位未打开', 'Location Is Off', '位置情報がオフです');
+  String get permSystemLocationOffMessage => _pick(
+    '本机系统搜索附近的蓝牙设备需要打开手机的定位服务总开关（设置或下拉菜单里的「位置信息」），打开后重试。',
+    'On this phone, searching for nearby Bluetooth devices requires the location service to be on (in Settings or the quick settings panel). Turn it on and try again.',
+    'このスマートフォンで近くのBluetoothデバイスを検索するには、位置情報サービス（設定またはクイック設定パネル）をオンにする必要があります。オンにしてから再試行してください。',
   );
-  String get bindGoOpenBt =>
-      _pick('去打开蓝牙', 'Turn On Bluetooth', 'Bluetoothをオンにする');
+  String get permGoTurnOn => _pick('去打开', 'Turn On', 'オンにする');
+  // 第 2 层：系统给 BoltStar 的权限
+  String get permAppBluetoothDeniedTitle =>
+      _pick('BoltStar 没有蓝牙权限', 'Bluetooth Permission Needed', 'Bluetoothの権限が必要です');
+  String get permAppLocationDeniedTitle =>
+      _pick('BoltStar 没有定位权限', 'Location Permission Needed', '位置情報の権限が必要です');
+  String permAppDeniedMessage(String item) => _pick(
+    '手机系统没有允许「BoltStar」使用「$item」，无法搜索和连接电子纸设备。请点「去设置」，在 BoltStar 的权限里打开「$item」后重试。',
+    'Your phone has not allowed BoltStar to use "$item", so e-paper devices cannot be found or connected. Tap "Open Settings", allow "$item" for BoltStar, then try again.',
+    'スマートフォンでBoltStarの「$item」の使用が許可されていないため、電子ペーパーを検索・接続できません。「設定を開く」からBoltStarの「$item」を許可してから再試行してください。',
+  );
+  String get permItemBluetooth => _pick('蓝牙', 'Bluetooth', 'Bluetooth');
+  String get permItemNearbyDevices => _pick('附近设备', 'Nearby devices', '付近のデバイス');
+  String get permItemLocation => _pick('位置信息', 'Location', '位置情報');
   // ── 崩溃报告弹窗（上次异常退出的日志展示，见 bolt_star_app.dart）──
   String get crashReportTitle =>
       _pick('检测到上次异常退出', 'Previous Crash Detected', '前回の異常終了を検出しました');
@@ -1324,16 +1335,6 @@ class AppL10n {
     '访问相册需要「照片/媒体」权限。请允许后重试，或点「去设置」在系统设置中开启。',
     'Accessing the album requires the photos/media permission. Please allow it and retry, or tap "Open Settings" to enable it in system settings.',
     'アルバムへのアクセスには写真/メディアの権限が必要です。許可してから再試行するか、「設定を開く」からシステム設定で有効にしてください。',
-  );
-  String get permBleConnectMessage => _pick(
-    '连接相框需要「蓝牙」与「附近设备」权限（部分系统显示为「位置信息」）。请允许后重试，或点「去设置」在系统设置中开启。',
-    'Connecting to the frame requires the "Bluetooth" and "Nearby devices" permissions (shown as "Location" on some systems). Please allow them and retry, or tap "Open Settings" to enable them in system settings.',
-    'フォトフレームへの接続には「Bluetooth」と「付近のデバイス」の権限（一部のシステムでは「位置情報」）が必要です。許可してから再試行するか、「設定を開く」からシステム設定で有効にしてください。',
-  );
-  String get permBtOffConnectMessage => _pick(
-    '手机蓝牙未开启，无法连接相框。请打开蓝牙后重试。',
-    'Bluetooth is off, so the frame cannot be connected. Please turn on Bluetooth and try again.',
-    'Bluetoothがオフのため、フォトフレームに接続できません。Bluetoothをオンにしてから再試行してください。',
   );
   String get bindConnecting =>
       _pick('连接设备中', 'Connecting to device', 'デバイスに接続中');

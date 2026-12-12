@@ -113,7 +113,8 @@ final class DeviceApiHandler: NSObject {
       saveImageToGallery(call, result: result)
     case "decodeImageRgba":
       decodeImageRgba(call, result: result)
-    case "openBluetoothSettings", "openAppSettings":
+    // openLocationSettings（2026-12-12）只有 Android 6~11 会用到（iOS 扫蓝牙不需要定位）；万一被调到也落在本 App 的设置页
+    case "openBluetoothSettings", "openAppSettings", "openLocationSettings":
       openAppSettings(result)
     case "consumeShareLink":
       // 设备共享邀请链接（SceneDelegate 收下，见 ShareLinkStore）：读走即清，没有返回 nil

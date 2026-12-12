@@ -441,10 +441,11 @@ class BleController extends ChangeNotifier {
     return best;
   }
 
-  /// 请求蓝牙权限并确认已开启。返回 false 表示不可用（调用方提示后中止）。
+  /// 请求蓝牙权限并确认可以搜索（分层检查见 [BleScanBlock]，2026-12-12 起含安卓 6~11 的定位开关 / 定位权限）。
+  /// 返回 false 表示不可用（调用方提示后中止）。
   Future<bool> ensurePermission() async {
     final status = await NativeDeviceApi.requestBluetoothPermissions();
-    return status.bluetoothPermissionGranted && status.bluetoothEnabled;
+    return status.scanBlock == null;
   }
 
   /// 内置广播名兜底白名单：拉产品列表失败/为空时用它，保证 3.7 寸 EF6-370 / 5.89 寸 EF6-589

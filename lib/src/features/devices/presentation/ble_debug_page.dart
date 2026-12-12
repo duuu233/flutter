@@ -113,12 +113,16 @@ class _BleDebugPageState extends State<BleDebugPage> {
   // ── 扫描 / 连接 ─────────────────────────────────────────
   Future<bool> _ensurePermission() async {
     final status = await NativeDeviceApi.requestBluetoothPermissions();
-    if (!status.bluetoothPermissionGranted) {
-      _toast('请先授予蓝牙权限');
-      return false;
-    }
-    if (!status.bluetoothEnabled) {
-      _toast('请先打开手机蓝牙');
+    // 分层检查（2026-12-12，见 BleScanBlock）；调试台只 toast，不弹引导框
+    final blocked = switch (status.scanBlock) {
+      BleScanBlock.systemBluetoothOff => '请先打开手机蓝牙',
+      BleScanBlock.systemLocationOff => '请先打开手机定位（安卓 11 及以下扫蓝牙需要）',
+      BleScanBlock.appBluetoothDenied => '请先授予蓝牙 / 附近设备权限',
+      BleScanBlock.appLocationDenied => '请先授予定位权限（安卓 11 及以下扫蓝牙需要）',
+      null => null,
+    };
+    if (blocked != null) {
+      _toast(blocked);
       return false;
     }
     return true;
