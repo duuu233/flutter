@@ -2,11 +2,10 @@ import 'package:flutter/material.dart';
 import 'package:image_picker/image_picker.dart';
 
 import '../../shared/l10n/app_l10n.dart';
-import '../../state.dart';
 import 'cast_upload_limit.dart';
 
-/// 「选择投屏方式」弹层的选择项。拍照 / 相册之外，投屏结果页「继续投屏」还多一项「官方图库」
-///（2026-12-11 产品要求，同小程序 result / wifi-result 的 `chooseGallery`），见 [CastPhotoPicker.chooseSourceOrGallery]。
+/// 「选择投屏方式」弹层的选择项：拍照 / 相册 / 官方图库。官方图库 2026-12-11 先加在投屏结果页「继续投屏」，
+/// 2026-12-14 起我的设备、蓝牙 / WiFi 设备详情的「投屏」也有（同小程序各页的 `chooseGallery`），见 [CastPhotoPicker.chooseSourceOrGallery]。
 enum CastSheetChoice { camera, album, gallery }
 
 /// 投屏选图的统一入口：**在选图阶段就把原图降采样**，再交给投屏链路上传。
@@ -83,41 +82,24 @@ class CastPhotoPicker {
     return files.map((file) => file.path).toList();
   }
 
-  /// 「选择投屏方式」底部弹层（拍照 / 相册），返回用户选择的来源（取消返回 null）。
+  /// 「选择投屏方式」底部弹层（拍照 / 相册 / 官方图库），返回用户的选择（取消返回 null）。
   ///
-  /// 卡片式设计，与首页「选择投屏方式」弹层、小程序 `.media-sheet` 同款。
-  /// 设备列表 / 设备详情 / 投屏结果页「继续投屏」三处共用同一弹层，
-  /// 取代各自手搓的 `ListTile` 版（那版与设计稿不一致）。
-  static Future<ImageSourceType?> chooseSource(BuildContext context) async {
-    final choice = await _showSheet(context, withGallery: false);
-    return switch (choice) {
-      CastSheetChoice.camera => ImageSourceType.camera,
-      CastSheetChoice.album => ImageSourceType.album,
-      _ => null,
-    };
-  }
-
-  /// 投屏结果页「继续投屏」用（2026-12-11）：同一弹层，拍照 / 相册下面多一项「官方图库」。
-  /// 选官方图库由调用方去官方图库挑图（图库详情的「投屏」自己选设备）。取消返回 null。
+  /// 卡片式设计，与小程序 `.media-sheet` 同款。我的设备（蓝牙 / WiFi 版）、蓝牙 / WiFi 设备详情、
+  /// 两张投屏结果页「继续投屏」共用同一弹层，取代各自手搓的 `ListTile` 版（那版与设计稿不一致）。
+  /// 选官方图库由调用方去官方图库挑图（图库详情的「投屏」自己选设备、连接后进预览，与首页「官方图库」同一条路）。
+  /// 2026-12-14 起五处都有官方图库，原来不带官方图库的 `chooseSource` 随之删掉。
   static Future<CastSheetChoice?> chooseSourceOrGallery(BuildContext context) {
-    return _showSheet(context, withGallery: true);
-  }
-
-  static Future<CastSheetChoice?> _showSheet(BuildContext context, {required bool withGallery}) {
     return showModalBottomSheet<CastSheetChoice>(
       context: context,
       backgroundColor: Colors.transparent,
-      builder: (sheetContext) => _CastMethodSheet(withGallery: withGallery),
+      builder: (sheetContext) => const _CastMethodSheet(),
     );
   }
 }
 
-/// 「选择投屏方式」弹层（拍照 / 相册 [/ 官方图库] + 取消），点选后以 [CastSheetChoice] 弹栈返回。
+/// 「选择投屏方式」弹层（拍照 / 相册 / 官方图库 + 取消），点选后以 [CastSheetChoice] 弹栈返回。
 class _CastMethodSheet extends StatelessWidget {
-  const _CastMethodSheet({required this.withGallery});
-
-  /// 是否多出「官方图库」一项（只有投屏结果页「继续投屏」传 true）。
-  final bool withGallery;
+  const _CastMethodSheet();
 
   @override
   Widget build(BuildContext context) {
@@ -164,33 +146,29 @@ class _CastMethodSheet extends StatelessWidget {
                 arrowAsset: 'assets/images/home-album-card-right-icon.png',
                 onTap: () => Navigator.of(context).pop(CastSheetChoice.album),
               ),
-              // 官方图库（2026-12-11，同小程序结果页弹层）：没有现成的小图卡，用首页六宫格官方图库的线稿图标
-              // home-icon05 垫一块浅橙底做成同款图卡；箭头用首页官方图库的橙色箭头徽标 home-icon15，
-              // 它的圆底占比比另两张大，缩到 44（≈59×88/118，与小程序同比例）并往里收，圆底大小与另两行一致。
-              if (withGallery) ...[
-                const SizedBox(height: 10),
-                _CastSheetRow(
-                  title: l10n.cresMethodGallery,
-                  subtitle: l10n.cresMethodGalleryDesc,
-                  isCamera: false,
-                  accent: const Color(0xFFF0982B),
-                  art: Container(
-                    width: 49,
-                    height: 48,
-                    alignment: Alignment.center,
-                    decoration: BoxDecoration(
-                      color: const Color(0xFFFFF3E6),
-                      borderRadius: BorderRadius.circular(12),
-                    ),
-                    child: Image.asset('assets/images/home-icon05.png', width: 28, height: 28, fit: BoxFit.contain),
+              // 官方图库（2026-12-11，同小程序弹层）：没有现成的小图卡，用首页六宫格官方图库的线稿图标
+              // home-icon05 垫一块浅橙底做成同款图卡。右侧箭头 2026-12-14 按产品要求改用与「拍照」同一张
+              //（原用首页官方图库的橙色箭头徽标 home-icon15，另做了缩小内收）。
+              const SizedBox(height: 10),
+              _CastSheetRow(
+                title: l10n.cresMethodGallery,
+                subtitle: l10n.cresMethodGalleryDesc,
+                isCamera: false,
+                accent: const Color(0xFFF0982B),
+                art: Container(
+                  width: 49,
+                  height: 48,
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    color: const Color(0xFFFFF3E6),
+                    borderRadius: BorderRadius.circular(12),
                   ),
-                  artAsset: '',
-                  arrowAsset: 'assets/images/home-icon15.png',
-                  arrowSize: 44,
-                  arrowEndInset: 7.5,
-                  onTap: () => Navigator.of(context).pop(CastSheetChoice.gallery),
+                  child: Image.asset('assets/images/home-icon05.png', width: 28, height: 28, fit: BoxFit.contain),
                 ),
-              ],
+                artAsset: '',
+                arrowAsset: 'assets/images/home-camera-card-right-icon.png',
+                onTap: () => Navigator.of(context).pop(CastSheetChoice.gallery),
+              ),
               const SizedBox(height: 24),
               SizedBox(
                 width: double.infinity,
@@ -234,8 +212,6 @@ class _CastSheetRow extends StatelessWidget {
     required this.onTap,
     this.art,
     this.accent,
-    this.arrowSize = 59,
-    this.arrowEndInset = 0,
   });
 
   final String title;
@@ -250,10 +226,6 @@ class _CastSheetRow extends StatelessWidget {
 
   /// 兜底图标颜色；不给按 [isCamera] 取橙 / 蓝。
   final Color? accent;
-
-  /// 右侧箭头徽标的尺寸与右侧内收（官方图库那张徽标圆底占比大，要缩小并往里收才与另两行一样大）。
-  final double arrowSize;
-  final double arrowEndInset;
 
   @override
   Widget build(BuildContext context) {
@@ -316,8 +288,8 @@ class _CastSheetRow extends StatelessWidget {
             const SizedBox(width: 8),
             Image.asset(
               arrowAsset,
-              width: arrowSize,
-              height: arrowSize,
+              width: 59,
+              height: 59,
               fit: BoxFit.contain,
               errorBuilder: (context, error, stackTrace) => Icon(
                 Icons.arrow_forward_rounded,
@@ -327,7 +299,6 @@ class _CastSheetRow extends StatelessWidget {
                 size: 24,
               ),
             ),
-            if (arrowEndInset > 0) SizedBox(width: arrowEndInset),
           ],
         ),
       ),

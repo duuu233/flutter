@@ -718,7 +718,7 @@ Logout / successful account deletion / session expiry
     「设备信息」(ID, size, 「照片存储」) / 「设备管理」(版本升级, clear, unbind), and a normal light-red 「删除设备」 button; the
     clear / unbind rows on both detail pages lost their right-hand hints. 「固件升级」 is 「版本升级」 everywhere in the UI. The login
     page shows the agreement row under the password field; English uses "Log in", never "Sign in". The cast result pages'
-    「继续投屏」 sheet adds 「官方图库」 (`CastPhotoPicker.chooseSourceOrGallery`). `WifiCastResultPage` uses the BLE page's
+    「继续投屏」 sheet adds 「官方图库」 (`CastPhotoPicker.chooseSourceOrGallery`; since 2026-12-14 every cast sheet has it, see item 25). `WifiCastResultPage` uses the BLE page's
     shared widgets (no four-step card; two tips). Legal pages show the updated / effective dates on separate lines.
     New images: `ai-logo.png` (AI welcome) and `default-avatar.png` (default user avatar).
     See `docs/history/2026-12/2026-12-11-ui-batch-device-detail.md`.
@@ -736,6 +736,11 @@ Logout / successful account deletion / session expiry
     the list API has no add time, so `userProductId` (`DeviceItem.id`) ascending; non-numeric ids go last, then API order.
     `RecentlyBoundDevice` (recently bound first) was removed. Direction (oldest first) and `userProductId` as add order
     are assumptions noted in `docs/history/2026-12/2026-12-14-my-devices-order.md`.
+25. **Every 「选择投屏方式」 sheet has 「官方图库」 (2026-12-14, mirrors the mini program).** `CastPhotoPicker.chooseSourceOrGallery`
+    is the only sheet (camera / album / gallery; the gallery-less `chooseSource` and `withGallery` are gone). My Devices,
+    the BLE detail and the Wi-Fi entry (`startWifiCast`) push the gallery with `openOfficialGallery`; the two cast result
+    pages replace themselves with it. The gallery row's arrow is the camera row's `home-camera-card-right-icon.png`
+    (`home-icon15` is parked again). See `docs/history/2026-12/2026-12-14-cast-sheet-gallery-everywhere.md`.
 
 ## Development Rules
 

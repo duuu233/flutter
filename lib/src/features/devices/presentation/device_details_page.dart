@@ -13,6 +13,7 @@ import '../../../shared/widgets/low_battery_tip.dart';
 import '../../../state.dart';
 import '../../cast/cast_photo_picker.dart';
 import '../../cast/presentation/cast_preview_page.dart';
+import '../../gallery/official/official_gallery_entry.dart';
 import '../../../shared/l10n/app_l10n.dart';
 import '../../../shared/tap_guard.dart';
 import '../firmware_gate.dart';
@@ -331,12 +332,7 @@ class _DeviceDetailsPageState extends State<DeviceDetailsPage> with RouteAware {
     return true;
   }
 
-  /// 拍照 / 相册选择面板：走共用卡片式弹层（对齐小程序 `.media-sheet` / 首页同款）。
-  Future<ImageSourceType?> _pickCastSource(BuildContext context) {
-    return CastPhotoPicker.chooseSource(context);
-  }
-
-  /// 顶部操作栏「投屏」：未连接自动扫连 → 拍照/相册 → 真实投屏（对齐小程序 detail.js `startProjection`）。
+  /// 顶部操作栏「投屏」：未连接自动扫连 → 拍照 / 相册 / 官方图库 → 真实投屏（对齐小程序 detail.js `startProjection`）。
   Future<void> _startCast(BuildContext context) async {
     final device = this.device;
     if (!state.isDeviceActuallyConnected(device.id)) {
@@ -351,15 +347,21 @@ class _DeviceDetailsPageState extends State<DeviceDetailsPage> with RouteAware {
         return;
       }
     }
-    final source = await _pickCastSource(context);
+    // 共用卡片式弹层（对齐小程序 `.media-sheet`）；2026-12-14 起多一项「官方图库」（同小程序 detail.js chooseGallery）
+    final source = await CastPhotoPicker.chooseSourceOrGallery(context);
     if (source == null || !context.mounted) {
+      return;
+    }
+    if (source == CastSheetChoice.gallery) {
+      // 去官方图库挑图：图库详情的「投屏」自己选设备、连接后进预览，与首页「官方图库」同一条路
+      openOfficialGallery(context);
       return;
     }
     List<String> imagePaths;
     try {
       // 统一走 CastPhotoPicker：选图时就用平台原生解码器把长边降到 1920，
       // 避免把 4~12MB 的相机原图整个传给后端（投屏耗时大头在上传，不在 BLE）。
-      imagePaths = (source == ImageSourceType.camera)
+      imagePaths = (source == CastSheetChoice.camera)
           ? await CastPhotoPicker.takePhoto()
           : await CastPhotoPicker.pickFromAlbum();
     } catch (_) {

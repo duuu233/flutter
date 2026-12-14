@@ -10,6 +10,7 @@ import '../../../shared/widgets/app_widgets.dart';
 import '../../../shared/widgets/low_battery_tip.dart';
 import '../../cast/cast_photo_picker.dart';
 import '../../cast/presentation/cast_preview_page.dart';
+import '../../gallery/official/official_gallery_entry.dart';
 import '../../wifi/wifi_cast_entry.dart';
 import '../../wifi/wifi_status.dart';
 import '../../wifi/wifi_watch.dart';
@@ -272,7 +273,7 @@ class _DevicesPageState extends State<DevicesPage> with RouteAware {
     AppToast.warn(context, message);
   }
 
-  /// 列表项「投屏」：选中设备 → 未连接自动扫连 → 拍照/相册 → 真实投屏（对齐小程序 list.js startProjection）。
+  /// 列表项「投屏」：选中设备 → 未连接自动扫连 → 拍照 / 相册 / 官方图库 → 真实投屏（对齐小程序 list.js startProjection）。
   Future<void> _startCast(BuildContext context, String deviceId) async {
     final state = widget.state;
     state.selectDevice(deviceId);
@@ -282,15 +283,21 @@ class _DevicesPageState extends State<DevicesPage> with RouteAware {
         return;
       }
     }
-    final source = await _pickCastSource(context);
+    // 共用卡片式弹层（对齐小程序 `.media-sheet`）；2026-12-14 起多一项「官方图库」（同小程序 list.js chooseGallery）
+    final source = await CastPhotoPicker.chooseSourceOrGallery(context);
     if (source == null || !context.mounted) {
+      return;
+    }
+    if (source == CastSheetChoice.gallery) {
+      // 去官方图库挑图：图库详情的「投屏」自己选设备、连接后进预览，与首页「官方图库」同一条路
+      openOfficialGallery(context);
       return;
     }
     List<String> imagePaths;
     try {
       // 统一走 CastPhotoPicker：选图时就用平台原生解码器把长边降到 1920，
       // 避免把 4~12MB 的相机原图整个传给后端（投屏耗时大头在上传，不在 BLE）。
-      imagePaths = (source == ImageSourceType.camera)
+      imagePaths = (source == CastSheetChoice.camera)
           ? await CastPhotoPicker.takePhoto()
           : await CastPhotoPicker.pickFromAlbum();
     } catch (_) {
@@ -341,10 +348,5 @@ class _DevicesPageState extends State<DevicesPage> with RouteAware {
     // 主动点「连接」/「投屏」连上之后，电量 ≤10% 先提醒一次（2026-08-21 同步小程序）。
     await showLowBatteryTipIfNeeded(context, widget.state, deviceId);
     return true;
-  }
-
-  /// 拍照 / 相册选择面板：走共用卡片式弹层（对齐小程序 `.media-sheet` / 首页同款）。
-  Future<ImageSourceType?> _pickCastSource(BuildContext context) {
-    return CastPhotoPicker.chooseSource(context);
   }
 }

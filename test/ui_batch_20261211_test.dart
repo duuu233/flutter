@@ -118,11 +118,21 @@ void main() {
     expect(header.contains('Row('), isFalse);
   });
 
-  test('投屏结果页「继续投屏」弹层多一项官方图库', () {
+  // 2026-12-14 产品追加两点，本条按新口径改写（12-11 原判据「结果页有官方图库」保留）：
+  // ① 官方图库那一行的右侧箭头改用与「拍照」同一张，不再借首页官方图库徽标 home-icon15；
+  // ② 我的设备、蓝牙 / WiFi 设备详情的「投屏」弹层也加官方图库（原来断言「设备列表不加」，作废），
+  //    弹层不再分带不带官方图库两种，`withGallery` 与旧的 `chooseSource` 删掉。
+  test('「选择投屏方式」弹层都有官方图库，箭头与拍照同一张', () {
     final picker = code('lib/src/features/cast/cast_photo_picker.dart');
     expect(picker.contains('enum CastSheetChoice { camera, album, gallery }'), isTrue);
-    expect(picker.contains('if (withGallery) ...['), isTrue);
-    expect(picker.contains("'assets/images/home-icon05.png'") && picker.contains("'assets/images/home-icon15.png'"), isTrue);
+    expect(picker.contains('withGallery'), isFalse);
+    expect(picker.contains('static Future<ImageSourceType?> chooseSource('), isFalse);
+    expect(picker.contains("'assets/images/home-icon05.png'"), isTrue);
+    expect(picker.contains("'assets/images/home-icon15.png'"), isFalse);
+    final galleryRow = picker.substring(picker.indexOf('title: l10n.cresMethodGallery'));
+    final galleryArrow = galleryRow.substring(0, galleryRow.indexOf('CastSheetChoice.gallery'));
+    expect(galleryArrow.contains("arrowAsset: 'assets/images/home-camera-card-right-icon.png'"), isTrue);
+    // 两张结果页是流程终点，选官方图库后替换当前页
     for (final path in [
       'lib/src/features/cast/presentation/casting_progress_page.dart',
       'lib/src/features/wifi/presentation/wifi_cast_result_page.dart',
@@ -131,8 +141,16 @@ void main() {
       expect(page.contains('CastPhotoPicker.chooseSourceOrGallery(context)'), isTrue, reason: path);
       expect(page.contains('AppRoutes.officialGallery'), isTrue, reason: path);
     }
-    // 设备列表 / 设备详情的「投屏」弹层不加官方图库
-    expect(code('lib/src/features/devices/presentation/devices_page.dart').contains('chooseSourceOrGallery'), isFalse);
+    // 我的设备（蓝牙版）/ 蓝牙详情 / WiFi 版入口（我的设备卡片与 WiFi 详情共用）：选官方图库后 push 图库，返回仍回本页
+    for (final path in [
+      'lib/src/features/devices/presentation/devices_page.dart',
+      'lib/src/features/devices/presentation/device_details_page.dart',
+      'lib/src/features/wifi/wifi_cast_entry.dart',
+    ]) {
+      final page = code(path);
+      expect(page.contains('CastPhotoPicker.chooseSourceOrGallery(context)'), isTrue, reason: path);
+      expect(page.contains('openOfficialGallery(context)'), isTrue, reason: path);
+    }
     expect(zh.cresMethodGallery, '官方图库');
   });
 

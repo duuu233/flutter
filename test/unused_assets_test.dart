@@ -119,7 +119,8 @@ void main() {
       'assets/images/home-icon12.png',
       'assets/images/home-icon13.png',
       'assets/images/home-icon14.png',
-      // home-icon15（官方图库箭头徽标）2026-12-11 起用在投屏结果页「继续投屏」弹层的官方图库选项上，已是活引用，移出白名单。
+      // home-icon15（官方图库箭头徽标）2026-12-11 曾借给投屏结果页弹层的官方图库选项，2026-12-14 那里改用「拍照」的箭头，回到白名单。
+      'assets/images/home-icon15.png',
       'assets/images/home-icon16.png',
     ];
 
