@@ -8,7 +8,6 @@ import 'package:flutter_blue_plus/flutter_blue_plus.dart';
 import '../../../device/ble/device_ble.dart';
 import '../../../device/ble_controller.dart';
 import '../../../device/frame_device_protocol.dart';
-import '../../../device/recently_bound_device.dart';
 import '../../../device/serial_match.dart';
 import '../../../native_device_api.dart';
 import '../../../routes/app_routes.dart';
@@ -624,8 +623,6 @@ class _BindDeviceFlowPageState extends State<BindDeviceFlowPage> {
       final persisted = _findBound(serials, scannedScreen);
       if (persisted != null) {
         widget.state.selectDevice(persisted.id);
-        // 记住「刚绑定的这台」：设备列表排序的第二优先级（需求第 6 项）。
-        unawaited(RecentlyBoundDevice.instance.remember(persisted.id));
       }
       widget.state.reconcileConnectionFlags();
       // 关掉 loading（_binding 保持 true 到本页销毁，防重复点击）。

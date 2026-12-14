@@ -2,7 +2,6 @@ import 'dart:async';
 
 import 'package:flutter/material.dart';
 
-import '../../../device/recently_bound_device.dart';
 import '../../../routes/app_routes.dart';
 import '../../../shared/l10n/app_l10n.dart';
 import '../../../shared/permission_gate.dart';
@@ -14,6 +13,7 @@ import '../../cast/presentation/cast_preview_page.dart';
 import '../../wifi/wifi_cast_entry.dart';
 import '../../wifi/wifi_status.dart';
 import '../../wifi/wifi_watch.dart';
+import '../my_devices_order.dart';
 import 'my_devices_page.dart';
 import '../../../state.dart';
 import '../../../shared/tap_guard.dart';
@@ -55,12 +55,6 @@ class _DevicesPageState extends State<DevicesPage> with RouteAware {
     super.initState();
     // 先按已有列表订阅（回前台 / 返回本页时立刻生效），_reload 后再按最新列表更新
     _wifiWatch.update(widget.state.devices);
-    // 「最近绑定」是排序的第二优先级，进页先把它从本机读回来。
-    RecentlyBoundDevice.instance.load().then((_) {
-      if (mounted) {
-        setState(() {});
-      }
-    });
     WidgetsBinding.instance.addPostFrameCallback((_) {
       if (mounted) {
         _reload();
@@ -68,38 +62,19 @@ class _DevicesPageState extends State<DevicesPage> with RouteAware {
     });
   }
 
-  /// 排序（对齐小程序 `list.js sortDevices`）：
-  /// ① 蓝牙版真实连接中的那台永远置顶（单连接，最多一台）→ ② 在线的 WiFi 版（2026-12-11 两类一个列表后加上，
-  /// 产品要求「在线设备在上面」）→ ③ 最近绑定的设备 → ④ 其余保持接口原有顺序。
+  /// 排序（2026-12-14 产品确认，对齐小程序 `list.js sortDevices`，规则见 [sortMyDevices]）：
+  /// 已连接的蓝牙版 → 在线的 WiFi 版 → 未连接的蓝牙版 → 不在线的 WiFi 版，每组按添加时间（userProductId）先后。
   ///
   /// 蓝牙连接态只认 [PhotoFrameState.isDeviceActuallyConnected] 校验过的活动会话，
   /// 不能用后端记录里的 connected 字段——那只是上一次刷新的缓存；WiFi 版在线取 [WifiStatusStore]（IoT 云端）。
+  /// 本方法在 build 里调用：连接 / 断开、WiFi 状态回来都会重建，顺序随之更新。
   List<DeviceItem> _sortedDevices() {
-    final recentId = RecentlyBoundDevice.instance.value;
-    final indexed = <(int, DeviceItem)>[
-      for (var i = 0; i < widget.state.devices.length; i++)
-        (i, widget.state.devices[i]),
-    ];
-    int onlineRank(DeviceItem device) {
-      if (device.isWifi) {
-        return WifiStatusStore.instance.of(device.id).online ? 1 : 0;
-      }
-      return widget.state.isDeviceActuallyConnected(device.id) ? 2 : 0;
-    }
-    indexed.sort((a, b) {
-      final ac = onlineRank(a.$2);
-      final bc = onlineRank(b.$2);
-      if (ac != bc) {
-        return bc - ac;
-      }
-      final ar = recentId.isNotEmpty && a.$2.id == recentId ? 1 : 0;
-      final br = recentId.isNotEmpty && b.$2.id == recentId ? 1 : 0;
-      if (ar != br) {
-        return br - ar;
-      }
-      return a.$1 - b.$1; // 其余保持接口原有顺序（稳定排序）
-    });
-    return [for (final entry in indexed) entry.$2];
+    return sortMyDevices(
+      widget.state.devices,
+      isReady: (device) => device.isWifi
+          ? WifiStatusStore.instance.of(device.id).online
+          : widget.state.isDeviceActuallyConnected(device.id),
+    );
   }
 
   /// 连接设备发生切换时，给新连上的那台标记一次上移动效。

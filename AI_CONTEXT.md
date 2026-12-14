@@ -713,7 +713,7 @@ Logout / successful account deletion / session expiry
     See `docs/history/2026-12/2026-12-10-auth-pill-small-screen.md`.
 22. **2026-12-11 UI batch (mirrors the mini program).** Passwords are 6-20 letters+digits on register / forgot / modify.
     My Devices has no Wi-Fi / BLE tabs any more (`MyDevicesTab` removed): one list ordered BLE-connected → Wi-Fi online →
-    recently bound → API order. Tapping a home device card opens that device's detail directly. The BLE device detail is
+    recently bound → API order (replaced 2026-12-14, see item 24). Tapping a home device card opens that device's detail directly. The BLE device detail is
     regrouped: connection-status row under the summary, separate cast / connect buttons, titled cards 「显示与播放设置」 /
     「设备信息」(ID, size, 「照片存储」) / 「设备管理」(版本升级, clear, unbind), and a normal light-red 「删除设备」 button; the
     clear / unbind rows on both detail pages lost their right-hand hints. 「固件升级」 is 「版本升级」 everywhere in the UI. The login
@@ -730,6 +730,12 @@ Logout / successful account deletion / session expiry
     fetches coordinates. Bluetooth "off" is only reported when permission is granted (iOS reports unavailable
     when unauthorized). `PermissionGate.ensureBleReady` and the bind flow share `showBleScanBlockGuide`.
     See `docs/history/2026-12/2026-12-12-ble-scan-permission-layers.md`.
+24. **My Devices order (2026-12-14, confirmed by product, mirrors the mini program).** `sortMyDevices`
+    (`features/devices/my_devices_order.dart`): BLE connected → Wi-Fi online → BLE not connected → Wi-Fi not online
+    (offline / sleeping / shutdown / local / unknown / still loading). Within each group by add time, oldest first:
+    the list API has no add time, so `userProductId` (`DeviceItem.id`) ascending; non-numeric ids go last, then API order.
+    `RecentlyBoundDevice` (recently bound first) was removed. Direction (oldest first) and `userProductId` as add order
+    are assumptions noted in `docs/history/2026-12/2026-12-14-my-devices-order.md`.
 
 ## Development Rules
 

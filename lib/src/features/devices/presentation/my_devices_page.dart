@@ -183,7 +183,7 @@ class _MyDevicesPageState extends State<MyDevicesPage> {
                     // 下拉刷新：此前数据只在进页时刷新，无手动恢复手段。
                     onRefresh: () async => widget.onRefresh?.call(),
                     color: const Color(0xFFEB5F1B),
-                    // 按上层排好的顺序（蓝牙已连接 → WiFi 在线 → 最近绑定 → 接口原序）。
+                    // 按上层排好的顺序（已连接蓝牙 → 在线 WiFi → 未连接蓝牙 → 离线 WiFi，组内按添加时间，见 sortMyDevices）。
                     child: ListView(
                       controller: _scroll,
                       padding: const EdgeInsets.only(bottom: 12),

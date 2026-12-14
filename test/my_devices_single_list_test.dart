@@ -5,7 +5,9 @@ import 'package:flutter_test/flutter_test.dart';
 /// 「我的设备」一个列表、在线的在上（2026-12-11，同小程序 `device/list`）：
 /// 产品要求「不需要区分 WiFi版 和 蓝牙版，在线设备在上面」，2026-11-06 起的 WiFi版 / 蓝牙版 Tab 整个去掉——
 /// 所有设备一个列表，排序：蓝牙版正连着的那台第一（单连接，2026-11-02 起连上即排第一）→ 在线的 WiFi 版 →
-/// 最近绑定 → 接口原序。首页点设备卡改为直接进这台的设备详情（原 2026-11-12 起带 Tab 进列表），
+/// 最近绑定 → 接口原序（2026-12-14 有意改口径：产品确认为 已连接蓝牙 → 在线 WiFi → 未连接蓝牙 → 离线 WiFi，
+/// 每组按添加时间，「最近绑定」撤掉；排序抽成 `sortMyDevices`，行为用例见 `my_devices_order_test.dart`，
+/// 这里的排序用例改钉页面接线）。首页点设备卡改为直接进这台的设备详情（原 2026-11-12 起带 Tab 进列表），
 /// 六宫格「我的设备」、我的页入口照旧进列表、不带参数。
 ///
 /// 本文件由 `my_devices_initial_tab_test.dart` 改名而来：原「首页带 Tab / 选过的 Tab / 两类都有才显示 Tab」各条
@@ -56,13 +58,12 @@ void main() {
     expect(cards, contains('l10n.devTotalDevices(_devices.length)'), reason: '设备数是全部设备');
   });
 
-  test('排序：蓝牙已连接 → WiFi 在线 → 最近绑定 → 接口原序', () {
+  test('排序：页面按 sortMyDevices 排（已连接蓝牙 → 在线 WiFi → 未连接蓝牙 → 离线 WiFi）', () {
     final sort = devices.substring(devices.indexOf('List<DeviceItem> _sortedDevices() {'), devices.indexOf('void _notePromotion('));
-    expect(sort, contains('return WifiStatusStore.instance.of(device.id).online ? 1 : 0;'));
-    expect(sort, contains('return widget.state.isDeviceActuallyConnected(device.id) ? 2 : 0;'));
-    expect(sort.indexOf('onlineRank(a.\$2)') < sort.indexOf('recentId.isNotEmpty && a.\$2.id == recentId'), isTrue,
-        reason: '在线优先于最近绑定');
-    expect(sort, contains('return a.\$1 - b.\$1;'), reason: '其余保持接口原顺序');
+    expect(sort, contains('return sortMyDevices('));
+    expect(sort, contains('? WifiStatusStore.instance.of(device.id).online'), reason: 'WiFi 版在线取 IoT 状态');
+    expect(sort, contains(': widget.state.isDeviceActuallyConnected(device.id),'), reason: '蓝牙版只认真实会话');
+    expect(devices.contains('RecentlyBoundDevice'), isFalse, reason: '「最近绑定」已撤掉（2026-12-14）');
     expect(devices, contains('Listenable.merge([state, WifiStatusStore.instance, WifiSlideshowStore.instance])'),
         reason: 'WiFi 状态回来会重建、重新排序');
   });

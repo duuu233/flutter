@@ -14,7 +14,6 @@ import 'device/device_interaction_trace.dart';
 import 'device/device_thumb.dart';
 import 'device/frame_device_protocol.dart';
 import 'device/product_broadcast_id.dart';
-import 'device/recently_bound_device.dart';
 import 'device/serial_match.dart';
 import 'features/ai/ai_last_session.dart';
 import 'features/ai/ai_token.dart';
@@ -3020,11 +3019,6 @@ class PhotoFrameState extends ChangeNotifier {
       // 身份登记表按后端记录主键存：记录都删了就得清掉这一条，
       // 否则后端复用 userProductId 时会把上一台的完整 ID 带回给新设备（用缓存制造串台）。
       unawaited(DeviceIdentityRegistry.instance.forget(deviceId));
-      // 「最近绑定」若指向这台已解绑的设备就一并清掉，避免主键复用时把排序优先级
-      // 错给另一台设备（见 [RecentlyBoundDevice]）。
-      if (RecentlyBoundDevice.instance.value == deviceId) {
-        unawaited(RecentlyBoundDevice.instance.clear());
-      }
       _devices.removeWhere((device) => device.id == deviceId);
       _castRecords.removeWhere((record) => record.deviceId == deviceId);
       if (_selectedDeviceId == deviceId) {
@@ -3352,7 +3346,6 @@ class PhotoFrameState extends ChangeNotifier {
     // 退出登录同样清空上个账号的列表与首屏加载态，避免换账号后先看到上一个人的数据/空态。
     // 身份登记表按 userProductId 存，换账号后与新用户无关，必须整表清空。
     unawaited(DeviceIdentityRegistry.instance.clear());
-    unawaited(RecentlyBoundDevice.instance.clear());
     _batteryCache.clear();
     _devices.clear();
     _castRecords.clear();
@@ -3400,7 +3393,6 @@ class PhotoFrameState extends ChangeNotifier {
     // 用户 id 到位的时机比列表回包晚，按它筛会把本人数据也筛掉），
     // 并把首屏加载态复位，下个账号进来才会重新走一次 loading 而不是直接看到上个账号的空态。
     unawaited(DeviceIdentityRegistry.instance.clear());
-    unawaited(RecentlyBoundDevice.instance.clear());
     _batteryCache.clear();
     _castRecords.clear();
     _devices.clear();
@@ -4052,7 +4044,6 @@ class PhotoFrameState extends ChangeNotifier {
     // 与 logout 同等对待：会话已失效，上个账号的照片不该留在本机（见 ImageCacheCleanup）。
     ImageCacheCleanup.clearAll();
     unawaited(DeviceIdentityRegistry.instance.clear());
-    unawaited(RecentlyBoundDevice.instance.clear());
     _batteryCache.clear();
     _devices.clear();
     _castRecords.clear();

@@ -46,7 +46,6 @@ lib/
     │   ├── device_identity_registry.dart
     │   ├── device_interaction_trace.dart
     │   ├── frame_device_protocol.dart
-    │   ├── recently_bound_device.dart
     │   ├── serial_match.dart
     │   └── wifi/                  # main-wifi：广播名模板匹配、BluFi 配网协议与会话
     ├── features/
