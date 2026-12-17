@@ -52,6 +52,10 @@ class GalleryPage extends StatefulWidget {
 class _GalleryPageState extends State<GalleryPage> with RouteAware {
   /// 已选中的**投屏记录 id**（upirId），不是相册照片 id。
   final Set<String> _selectedIds = <String>{};
+  // 仅记当前页最近一批未确认的记录。图片是否命中缓存不影响删除状态。
+  Set<String> _pendingDeleteIds = {};
+  bool _refreshingTiles = false;
+  int _thumbnailRevision = 0;
   String? _deviceFilter;
 
   /// 每次拉取记录的本地 loading（区别于 state.castRecordsLoaded 这个「一旦成功就常驻 true」的
@@ -120,8 +124,8 @@ class _GalleryPageState extends State<GalleryPage> with RouteAware {
   /// 只拉当前设备的**投屏成功**记录第一页（每页 21 条），后面的页滑到底时由 [_loadMore] 追加。
   /// 设备为空（未绑定任何设备）时不带 userProductId，与原页面「没有设备也展示已有内容」的行为一致。
   /// [silent]（下拉刷新 / 从其它页面返回，2026-11-03 同小程序）：已翻到第 k 页就一次取 k × 21 条（pageIndex=1），
-  /// 回包后整表替换，翻页位置保留；失败保留现有内容。
-  Future<void> _refreshRecords({bool silent = false}) async {
+  /// 回包后整表替换，翻页位置保留；失败保留现有内容。已作废的请求返回 null。
+  Future<bool?> _refreshRecords({bool silent = false}) async {
     final seq = ++_recordSeq;
     final pages = silent && _page > 0 ? _page : 1;
     if (!silent) {
@@ -137,14 +141,35 @@ class _GalleryPageState extends State<GalleryPage> with RouteAware {
       pageSize: _pageSize * pages,
       discardIf: () => seq != _recordSeq,
     );
-    if (seq == _recordSeq && feedback.success) {
+    if (!mounted || seq != _recordSeq) return null;
+    if (feedback.success) {
       _page = pages;
+      final visible = _records.map((record) => record.id).toSet();
+      _selectedIds.retainAll(visible);
+      if (!state.castRecordsHasMore) _pendingDeleteIds.retainAll(visible);
+      if (silent) _thumbnailRevision++;
+    }
+    return feedback.success;
+  }
+
+  /// 点击缩略图上的刷新只重新查询记录，不重发删除。失败时保留现有列表。
+  Future<void> _refreshFromTile() async {
+    if (_refreshingTiles || _loading || _loadingMore) return;
+    setState(() => _refreshingTiles = true);
+    try {
+      final refreshed = await _refreshRecords(silent: true);
+      if (mounted && refreshed == false) {
+        AppToast.warn(context, AppL10n.of(context).galRefreshFailed);
+      }
+    } finally {
+      if (mounted) setState(() => _refreshingTiles = false);
     }
   }
 
   /// 滑到底加载下一页，追加到网格末尾；已选状态保留。失败只在底部提示「点击重试」，不清已加载的照片。
   Future<void> _loadMore() async {
-    if (_loading || _loadingMore || _page <= 0 || !state.castRecordsHasMore) {
+    if (_loading || _refreshingTiles || _loadingMore ||
+        _page <= 0 || !state.castRecordsHasMore) {
       return;
     }
     final seq = _recordSeq;
@@ -283,11 +308,11 @@ class _GalleryPageState extends State<GalleryPage> with RouteAware {
   }
 
   /// 切设备后重拉记录：列表区域局部 loading（与投屏管理页切 tab 同一套观感）。
-  Future<void> _reloadRecordsForFilter() async {
+  Future<void> _reloadRecordsForFilter({bool keepPages = false}) async {
     if (mounted) {
       setState(() => _loading = true);
     }
-    await _refreshRecords();
+    await _refreshRecords(silent: keepPages);
     if (mounted) {
       setState(() => _loading = false);
     }
@@ -586,7 +611,7 @@ class _GalleryPageState extends State<GalleryPage> with RouteAware {
     // 卸载时也要收掉 root 栈上 canPop:false 的蒙层，否则整个 App 假死。
     // 与 _recastSelected 同一套写法：非空 final 在 try 里赋值，异常时后面的代码本就到不了。
     final DevicePhotoDeleteOutcome deviceOutcome;
-    ({int total, int failed, List<String> failedIds})? recordResult;
+    CastRecordDeleteResult? recordResult;
     try {
       deviceOutcome = await state.deleteDevicePhotoSlots(
         deviceId: targetDeviceId,
@@ -610,21 +635,29 @@ class _GalleryPageState extends State<GalleryPage> with RouteAware {
     if (!mounted) {
       return;
     }
-    if (deviceOutcome.blocked) {
-      // 数据一点没动：**不清选中、不刷列表**，用户稍后原样再点一次就能重试（繁忙尤其如此）。
+    if (recordResult == null) {
+      // 设备端拦截了这一批删除。数据一点没动：**不清选中、不刷列表**，用户稍后原样再点一次就能重试（繁忙尤其如此）。
       AppToast.warn(context, deviceOutcome.blockedMessage);
       return;
     }
-    setState(_selectedIds.clear);
-    // 以后端为准重新对账（张数、记录列表都要跟着变）。
-    await _reloadRecordsForFilter();
+    _selectedIds.clear();
+    _pendingDeleteIds = recordResult.pendingIds;
+    // 未确认时保留已加载页数，避免后面几页的待确认记录被误以为已删除。
+    await _reloadRecordsForFilter(keepPages: _pendingDeleteIds.isNotEmpty);
     if (!mounted) {
       return;
     }
     // 两半的结果合并成一条提示：谁失败就说谁，都失败就都说，都成功才是「已删除」
     //（对齐小程序 confirmDeleteSelected 第 6 步的四分支表）。设备侧的失败**必须**报出来，
     // 否则用户只会看到「已删除」，而相框上那张图其实还在。
-    final recordFailed = (recordResult?.failed ?? 0) > 0;
+    if (recordResult.pendingIds.isNotEmpty) {
+      AppToast.warn(
+        context,
+        l10n.galDeleteUnconfirmed(recordResult, device: deviceOutcome),
+      );
+      return;
+    }
+    final recordFailed = recordResult.failed > 0;
     final deviceError = deviceOutcome.deviceError;
     if (deviceError.isNotEmpty && recordFailed) {
       AppToast.warn(context, l10n.galDeleteBothFailed(deviceError));
@@ -675,7 +708,7 @@ class _GalleryPageState extends State<GalleryPage> with RouteAware {
     final remaining = _records.where((record) => !ids.contains(record.id) && (record.imgBle ?? '').isNotEmpty).toList();
     final nextImageUrl = remaining.isEmpty ? '' : remaining.first.imgBle!;
     _showBlockingLoading(l10n.galDeleting);
-    ({int total, int failed, List<String> failedIds}) recordResult;
+    final CastRecordDeleteResult recordResult;
     var cloudError = '';
     var offline = false;
     var switched = false;
@@ -685,7 +718,10 @@ class _GalleryPageState extends State<GalleryPage> with RouteAware {
       final imgUrls = <String>[];
       for (final record in records) {
         final url = record.imgBle ?? '';
-        if (!recordResult.failedIds.contains(record.id) && url.isNotEmpty && !imgUrls.contains(url)) {
+        if (record.id.isNotEmpty &&
+            !recordResult.failures.containsKey(record.id) &&
+            url.isNotEmpty &&
+            !imgUrls.contains(url)) {
           imgUrls.add(url);
         }
       }
@@ -723,14 +759,18 @@ class _GalleryPageState extends State<GalleryPage> with RouteAware {
       return;
     }
     final deletedCount = recordResult.total - recordResult.failed;
-    if (deletedCount > 0) {
-      setState(_selectedIds.clear);
-    }
-    await _reloadRecordsForFilter();
+    if (deletedCount > 0) _selectedIds.clear();
+    _pendingDeleteIds = recordResult.pendingIds;
+    await _reloadRecordsForFilter(keepPages: _pendingDeleteIds.isNotEmpty);
     if (!mounted) {
       return;
     }
-    if (deletedCount <= 0) {
+    if (recordResult.pendingIds.isNotEmpty) {
+      AppToast.warn(
+        context,
+        l10n.galDeleteUnconfirmed(recordResult, cloudError: cloudError),
+      );
+    } else if (deletedCount <= 0) {
       AppToast.warn(context, l10n.wifiDeleteFailed);
     } else if (restored) {
       _showFeedback(l10n.wifiDeleteRestoredBuiltin);
@@ -1074,6 +1114,10 @@ class _GalleryPageState extends State<GalleryPage> with RouteAware {
                                   return _GalleryTile(
                                     record: record,
                                     selected: _selectedIds.contains(record.id),
+                                    deletePending: _pendingDeleteIds.contains(record.id),
+                                    revision: _thumbnailRevision,
+                                    refreshing: _refreshingTiles,
+                                    onRefresh: _refreshFromTile,
                                     onTap: () => _toggleOne(record.id),
                                   );
                                 },
@@ -1182,12 +1226,72 @@ class _GalleryTile extends StatelessWidget {
   const _GalleryTile({
     required this.record,
     required this.selected,
+    required this.deletePending,
+    required this.revision,
+    required this.refreshing,
+    required this.onRefresh,
     required this.onTap,
   });
 
+  final bool deletePending;
+  final int revision;
+  final bool refreshing;
+  final VoidCallback onRefresh;
   final CastRecord record;
   final bool selected;
   final VoidCallback onTap;
+
+  Widget _refreshHint(BuildContext context) {
+    final l10n = AppL10n.of(context);
+    return Container(
+      width: double.infinity,
+      color: Colors.black54,
+      padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 5),
+      child: Column(
+        mainAxisAlignment: MainAxisAlignment.center,
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          FittedBox(
+            fit: BoxFit.scaleDown,
+            child: Text(
+              deletePending ? l10n.galDeletePending : l10n.galleryLoadFailed,
+              style: const TextStyle(color: Colors.white, fontSize: 12),
+            ),
+          ),
+          GestureDetector(
+            behavior: HitTestBehavior.opaque,
+            onTap: onRefresh,
+            child: SizedBox(
+              width: double.infinity,
+              height: 28,
+              child: Center(
+                child: refreshing
+                    ? const SizedBox.square(
+                        dimension: 14,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : FittedBox(
+                        fit: BoxFit.scaleDown,
+                        child: Text(
+                          l10n.galRefreshList,
+                          style: const TextStyle(
+                            color: Colors.white,
+                            fontSize: 12,
+                            decoration: TextDecoration.underline,
+                            decorationColor: Colors.white,
+                          ),
+                        ),
+                      ),
+              ),
+            ),
+          ),
+        ],
+      ),
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -1212,9 +1316,10 @@ class _GalleryTile extends StatelessWidget {
                 ),
               ),
             ),
-            if (record.thumbUrl != null)
+            if (record.thumbUrl?.trim().isNotEmpty == true)
               Positioned.fill(
                 child: CachedNetworkImage(
+                  key: ValueKey((record.id, revision)),
                   // 列表只取缩略图 imgThumb（无则回退 img），对齐小程序 list.wxml 的 item.imgThumb。
                   imageUrl: record.thumbUrl!,
                   // aspectFit：完整显示、保持比例不裁切不拉伸（对齐小程序 list.wxml mode=aspectFit），
@@ -1228,22 +1333,32 @@ class _GalleryTile extends StatelessWidget {
                   // 磁盘缓存同样限宽：不设的话磁盘存的是服务端原图（≤1920 长边），
                   // 百张相册量级要占几十 MB，逐出后二次解码也更贵；瓦片场景 800 足够。
                   maxWidthDiskCache: 800,
-                  errorWidget: (context, url, error) => const SizedBox.shrink(),
+                  errorWidget: (context, url, error) => deletePending
+                      ? const SizedBox.shrink()
+                      : _refreshHint(context),
+                ),
+              )
+            else if (!deletePending)
+              _refreshHint(context),
+            if (deletePending)
+              Align(
+                alignment: Alignment.bottomCenter,
+                child: _refreshHint(context),
+              )
+            else
+              Align(
+                alignment: Alignment.bottomLeft,
+                child: Padding(
+                  padding: const EdgeInsets.all(6),
+                  child: Icon(
+                    record.source == ImageSourceType.camera
+                        ? Icons.photo_camera_outlined
+                        : Icons.collections_outlined,
+                    color: Colors.white.withValues(alpha: 0.9),
+                    size: 14,
+                  ),
                 ),
               ),
-            Align(
-              alignment: Alignment.bottomLeft,
-              child: Padding(
-                padding: const EdgeInsets.all(6),
-                child: Icon(
-                  record.source == ImageSourceType.camera
-                      ? Icons.photo_camera_outlined
-                      : Icons.collections_outlined,
-                  color: Colors.white.withValues(alpha: 0.9),
-                  size: 14,
-                ),
-              ),
-            ),
             Positioned(
               right: 7,
               top: 7,

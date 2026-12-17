@@ -508,6 +508,11 @@ message substrings.
   if we cannot reach that device, neither half runs — no `0x12` was ever sent, so dropping records
   would lose them without the user touching the device. A failing `0x01` mask read is likewise
   non-blocking: it is only an optimisation, its failure must not take the record half down with it.
+- 2026-12-17 (My Uploads, both frame types). A record deletion timeout or connection failure leaves
+  the outcome unconfirmed. Keep the affected record IDs for the latest batch on this page. Show
+  a refresh action even on cached thumbnails. Other failed thumbnails offer the same read-only
+  refresh without implying deletion. Keep BLE errors and WiFi playlist failures visible.
+  See [My Uploads deletion feedback](docs/history/2026-12/2026-12-17-my-uploads-delete-status.md).
 - 2026-08-24 (mirrors the mini-program the same day; protocol doc rule): **device busy `0x0B` is the
   one exception and aborts the whole batch again.** Wherever it is caught — the `0x01` mask read or
   the `0x12` ack — `deleteDevicePhotoSlots` returns it as `DevicePhotoDeleteOutcome.blockedMessage`

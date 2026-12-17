@@ -2035,9 +2035,9 @@ class AppL10n {
   String get galFrame => _pick('相框', 'Photo Frame', 'フォトフレーム');
   String get galTip => _pick('提示', 'Notice', 'お知らせ');
   String get galDeviceClearedNotice => _pick(
-    '当前电子纸设备已被执行清空操作，请重新上传图片',
-    'This e-paper device has been cleared. Please upload photos again.',
-    'この電子ペーパーはクリアされました。写真を再度アップロードしてください。',
+    '照片已清空，请重新上传图片',
+    'Photos cleared. Please upload photos again.',
+    '写真が消去されました。もう一度アップロードしてください。',
   );
   String get galConfirm => _pick('确认', 'Confirm', '確認');
   String get galDeleting => _pick('删除中', 'Deleting…', '削除中…');
@@ -2485,6 +2485,69 @@ class AppL10n {
     'This cast record has no valid image index, so it cannot be deleted.',
     'この投映履歴には有効な画像インデックスがないため、削除できません。',
   );
+
+  String get galDeletePending =>
+      _pick('删除结果待确认', 'Deletion unconfirmed', '削除結果は未確認');
+  String get galRefreshList => _pick('刷新列表', 'Refresh list', '一覧を更新');
+  String get galRefreshFailed => _pick(
+    '列表刷新失败，请稍后重试',
+    'Could not refresh the list. Please try again later.',
+    '一覧を更新できませんでした。しばらくしてからもう一度お試しください。',
+  );
+
+  /// 只用于记录删除请求未获确认的批次。WiFi 没有蓝牙设备删除步骤。
+  String galDeleteUnconfirmed(
+    CastRecordDeleteResult result, {
+    DevicePhotoDeleteOutcome? device,
+    String cloudError = '',
+  }) {
+    final reasons = result.failures.values;
+    final timeout = reasons.contains(RecordDeleteFailure.timeout);
+    final connection = reasons.contains(RecordDeleteFailure.connection);
+    final other = reasons
+        .where((reason) => reason == RecordDeleteFailure.other)
+        .length;
+    final parts = [
+      if (device != null)
+        if (device.deviceError.isEmpty)
+          _pick(
+            '电子纸设备上的照片已处理',
+            'Photos processed on the e-paper device.',
+            '電子ペーパー上の写真は処理済みです。',
+          )
+        else
+          device.deviceError,
+      if (device != null && device.refreshWarn.isNotEmpty) device.refreshWarn,
+      if (timeout)
+        _pick(
+          '上传记录删除请求超时',
+          'The upload record deletion request timed out.',
+          'アップロード履歴の削除がタイムアウトしました。',
+        ),
+      if (connection)
+        _pick('网络连接失败', 'Network connection failed.', 'ネットワークに接続できませんでした。'),
+      if (connection || device?.deviceError.isNotEmpty == true)
+        _pick(
+          '上传记录删除结果未确认',
+          'Deletion of upload records is unconfirmed.',
+          'アップロード履歴の削除結果は未確認です。',
+        ),
+      if (other > 0)
+        _pick(
+          '另有 $other 条上传记录删除失败',
+          'Other upload records that failed to delete: $other.',
+          'ほかに $other 件のアップロード履歴を削除できませんでした。',
+        ),
+      if (cloudError.isNotEmpty)
+        _pick(
+          '相框播放列表更新失败：$cloudError',
+          'Playlist update failed: $cloudError',
+          '再生リストの更新に失敗しました：$cloudError',
+        ),
+      _pick('请稍后刷新列表', 'Refresh the list later.', 'しばらくしてから一覧を更新してください。'),
+    ];
+    return parts.join(_pick('，', ' ', ''));
+  }
 
   /// 设备与相册记录都删掉了，但来源投屏记录没删干净（照片下次进来可能还在列表里）。
   String get galDeleteRecordPartialFail => _pick(

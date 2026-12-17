@@ -540,6 +540,32 @@ class DevicePhotoDeleteOutcome {
   bool get blocked => blockedMessage.isNotEmpty;
 }
 
+/// 网络异常只能说明没拿到确认，服务端可能已经处理了删除请求。
+enum RecordDeleteFailure {
+  timeout,
+  connection,
+  other;
+
+  static RecordDeleteFailure fromError(Object error) => switch (error) {
+    ApiException(code: 'NETWORK_TIMEOUT') => timeout,
+    ApiException(code: 'NETWORK_UNREACHABLE') => connection,
+    _ => other,
+  };
+}
+
+class CastRecordDeleteResult {
+  CastRecordDeleteResult(this.total, Map<String, RecordDeleteFailure> failures)
+    : failures = Map.unmodifiable(failures);
+
+  final int total;
+  final Map<String, RecordDeleteFailure> failures;
+  int get failed => failures.length;
+  Set<String> get pendingIds => {
+    for (final entry in failures.entries)
+      if (entry.value != RecordDeleteFailure.other) entry.key,
+  };
+}
+
 /// 应用级演示状态容器。
 ///
 /// 页面只通过这个对象读取和触发业务动作；设备、相册、投屏记录、权限和登录态都在这里统一维护。
@@ -2381,18 +2407,16 @@ class PhotoFrameState extends ChangeNotifier {
 
   /// 批量删除投屏记录（「我的相册」删照片时连同来源记录一并删，否则删掉的照片还会留在列表里）。
   ///
-  /// 后端没有批量接口，这里串行逐条调用；**允许部分失败**——设备槽位与相册记录此时已经删掉，
-  /// 不能因为记录没删干净就整体报错回滚（对齐小程序 `api.deleteProjectionRecords`）。
-  /// 返回 `(total, failed, failedIds)` 由调用方决定提示文案。
-  /// failedIds：WiFi 版删完记录还要删云端 bin，只能删记录真删掉了的那些（见「我的相册」WiFi 删除）。
+  /// 串行逐条调用，允许部分失败。已完成的设备操作不回滚。
+  /// 按 id 区分未确认和明确失败。WiFi 版只删除已确认移除记录的云端图片。
   /// [logTag]（2026-11-06 同小程序「我的上传」删除写请求日志）：给了就逐条打请求日志——发出前一行
   /// 「接口【删除相册记录】POST 路径 参数」，结束一行「→ 返回 / → 失败 code message」，前缀用它（如 `[相册删除]`）。
-  Future<({int total, int failed, List<String> failedIds})> deleteCastRecords(
+  Future<CastRecordDeleteResult> deleteCastRecords(
     Iterable<String> recordIds, {
     String logTag = '',
   }) async {
     final ids = recordIds.where((id) => id.isNotEmpty).toSet().toList();
-    final failedIds = <String>[];
+    final failures = <String, RecordDeleteFailure>{};
     for (final id in ids) {
       if (logTag.isNotEmpty) {
         debugPrint('$logTag 接口【删除相册记录】POST /Client/UserProduct/delUserProductImgRecord 参数 {"id":"$id"}');
@@ -2407,13 +2431,13 @@ class PhotoFrameState extends ChangeNotifier {
         if (logTag.isNotEmpty) {
           debugPrint('$logTag → 失败 ${error is ApiException ? '${error.code} ${error.message}' : error}');
         }
-        failedIds.add(id);
+        failures[id] = RecordDeleteFailure.fromError(error);
       }
     }
     if (ids.isNotEmpty) {
       notifyListeners();
     }
-    return (total: ids.length, failed: failedIds.length, failedIds: failedIds);
+    return CastRecordDeleteResult(ids.length, failures);
   }
 
   /// 删除投屏记录：先调用 `/Client/UserProduct/delUserProductImgRecord`，成功后移除本地。
