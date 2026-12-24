@@ -169,8 +169,8 @@ class FigmaScreen extends StatelessWidget {
 
 /// 默认页面背景：全站统一的新版浅色底加飘带（见 [NuiPageBackground]）。
 ///
-/// 2026-08-21 ~ 2026-12-24 用的是浅蓝墙面图 `bg02.jpg`；图还留在 `assets/images`，
-/// 要整体换回去，把这里、登录页 `AuthBackground` 和原生启动图一起换。
+/// 2026-08-21 ~ 2026-12-24 用的是浅蓝墙面图 `bg02.jpg`，图已删（要用从 git 历史取回）；
+/// 要整体换背景，把这里、登录页 `AuthBackground` 和原生启动图一起换。
 class FigmaScreenBackground extends StatelessWidget {
   const FigmaScreenBackground({super.key});
 

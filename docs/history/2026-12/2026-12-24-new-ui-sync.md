@@ -38,7 +38,7 @@
 
 - 从小程序复制 12 张：四个宫格图标、`icon-device`、`home-mascot`、`home-add-icon`、五张设备图。小程序里还没有页面使用的 9 张 `icon-*.jpg` 没有复制。
 - 删除被替换的旧图：`home-icon01~04`、`06`、`11~16`、`home-device-thumb`、`mine-header-bg01`、`mine-icon-token`、`tabbar-*`、`why-icon01`、`ai-back-button`。
-- `bg02.jpg`（约 1 MB）和 `home-bg03.png`（383 KB）已不再引用，暂时留着备回滚，登记在 `unused_assets_test.dart` 的白名单里。
+- `bg02.jpg`（约 1 MB）和 `home-bg03.png`（383 KB）不再引用，产品确认后同日删除，要用从 git 历史取回。
 
 ## 测试
 

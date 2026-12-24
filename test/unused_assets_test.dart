@@ -81,7 +81,7 @@ void main() {
     });
   });
 
-  test('旧背景 bg01.png 已删，不许再塞回来', () {
+  test('旧背景 bg01.png、bg02.jpg 已删，不许再塞回来', () {
     // 2026-08-21 全站换成 bg02.jpg 后，bg01.png 一度按产品要求「怕要换回去」留在包里；
     // 2026-08-27 产品确认不会换回去，图删掉（省 1.1 MB 包体），各页注释里的 bg01 字样一并改成 bg02。
     // 这条**反着钉**：原来是「必须还在 + 认领注释还在」，现在是「不许再出现」——
@@ -91,6 +91,8 @@ void main() {
       isFalse,
       reason: '旧背景已于 2026-08-27 删除；真要回滚请连同 figma_common 的说明一起改，别只把图塞回来',
     );
+    // 2026-12-24 全站换成画出来的新版背景，产品确认后 bg02.jpg 一并删除。
+    expect(File('assets/images/bg02.jpg').existsSync(), isFalse);
     // ⚠️ 只钉「文件不在」，不钉「代码里不许提它」：figma_common.dart 那段换背景说明里
     // 写着「旧背景已删」正是给下一个人看的，把注释也一并禁掉等于逼人删掉这段来龙去脉。
     // 真正要防的是图被悄悄塞回来——上面那条就够了。
@@ -102,18 +104,8 @@ void main() {
       'assets/images/device-list-icon0',
       'assets/images/ai-orientation-',
     ];
-    // 故意保留的无引用素材。加进来必须写明理由与认领它的注释在哪，否则下一轮没人知道能不能删。
-    const parked = <String>[
-      // 2026-12-24 同步新版 UI 后不再引用的两张旧图，先留着备回滚；产品确认不换回去就删掉并撤掉本条：
-      // · bg02.jpg（约 1 MB）：2026-08-21 ~ 2026-12-24 的全站背景，认领注释在 `figma_common.FigmaScreenBackground`；
-      // · home-bg03.png（383 KB）：2026-08-28 之前的首页设备卡卡面底图。
-      'assets/images/bg02.jpg',
-      'assets/images/home-bg03.png',
-    ];
-
     final unused = assetFiles.where((path) {
       if (liveRefs.contains(path)) return false;
-      if (parked.contains(path)) return false;
       return !dynamicPrefixes.any(path.startsWith);
     }).toList();
 
@@ -121,7 +113,7 @@ void main() {
       unused,
       isEmpty,
       reason:
-          '这些图没有任何活着的引用：要么用起来，要么删掉；确实要留就加进 parked 白名单并写明理由。\n$unused',
+          '这些图没有任何活着的引用：要么用起来，要么删掉；确实要留就在这里加白名单并写明理由。\n$unused',
     );
   });
 }
