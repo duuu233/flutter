@@ -1493,6 +1493,11 @@ class AppL10n {
   String get devConnectShort => _pick('连接', 'Connect', '接続');
   String get devCarouselSetting =>
       _pick('轮播设置', 'Slideshow Settings', 'スライドショー設定');
+  String get devCarouselSettingDesc => _pick(
+    '照片轮播、播放模式及间隔',
+    'Slideshow, play mode and interval',
+    '写真の再生、モード、間隔',
+  );
   String get devCarouselDisabled => _pick('未启用', 'Off', '無効');
 
   /// 详情页「轮播设置」右侧值：开着一律「已开启」，不再显示顺序/随机
@@ -1517,7 +1522,6 @@ class AppL10n {
 
   /// 详情页改版（2026-12-11，同小程序 detail.wxml）：顶部设备卡下面的「设备连接状态」一行，
   /// 以及下面三张卡片的标题。
-  String get devConnectionStatus => _pick('设备连接状态', 'Connection Status', '接続状態');
   String get devSectionDisplayPlayback =>
       _pick('显示与播放设置', 'Display & Playback', '表示と再生の設定');
   String get devSectionInfo => _pick('设备信息', 'Device Info', 'デバイス情報');
@@ -1936,38 +1940,10 @@ class AppL10n {
     '写真を投影する前に電子ペーパーを登録してください。',
   );
   String get homeBindDevice => _pick('绑定设备', 'Bind Device', '端末を登録');
-  String get homeCastSheetTitle =>
-      _pick('选择投屏方式', 'Choose Cast Method', '投影方法を選択');
-  String get homeCastCameraTitle => _pick('拍照', 'Camera', '撮影');
-  String get homeCastAlbumTitle => _pick('相册', 'Album', 'アルバム');
-  String get homeCastCameraCardSubtitle =>
-      _pick('拍摄照片并投屏', 'Take a photo and cast it', '写真を撮って投影');
-  String get homeCastAlbumCardSubtitle =>
-      _pick('选择照片并投屏', 'Pick a photo and cast it', '写真を選んで投影');
 
-  // ── 首页六大入口（2026-08-21 同步小程序改版）────────────────────────────
-  // 原来首页只有「拍照 / 相册」两张卡，底栏另有「AI助手」「官方图库」两格；
-  // 改版后底栏只剩「首页 / 我的」，六个入口全部收进首页 3×2 宫格。
-  // ⚠️ 前两项的**标题变了**（拍照 → 拍照投屏、相册 → 相册投屏），
-  //    但底部「选择投屏方式」弹层里那两行仍用旧的 homeCastCameraTitle/homeCastAlbumTitle，
-  //    两套别互相替换。副标题两项复用旧的，文案完全一致。
-  String get homeEntryCameraTitle =>
-      // ⚠️ 英文只用 `Camera` 一个词（2026-08-31 需求）：六宫格三列等分，
-      // 卡内留给标题的宽度在 360~375dp 上只有 57~62，`Camera Cast` 是六条里最长的一条，
-      // 它一个人把**六张卡的共用字号**（见 _HomeMainView._entryTitleFontSize）压下去一档。
-      // 中/日不动——那两种语言本来就放得下。
-      _pick('拍照投屏', 'Camera', 'カメラ投影');
-  String get homeEntryAlbumTitle => _pick('相册投屏', 'Album Cast', 'アルバム投影');
-  String get homeEntryUploadsTitle => _pick('我的上传', 'My Uploads', 'マイアップロード');
-  String get homeEntryUploadsSubtitle =>
-      _pick('管理我的照片', 'Manage my photos', '写真を管理');
+  // ── 首页入口宫格（上传照片 / AI创作 / 官方图库 / 我的设备，后两项用 [tabGallery]、[devMyDevicesTitle]）──
+  String get homeEntryUploadTitle => _pick('上传照片', 'Upload Photo', '写真を追加');
   String get homeEntryAiTitle => _pick('AI创作', 'AI Create', 'AI作成');
-  String get homeEntryAiSubtitle =>
-      _pick('AI生成精美图片', 'Generate images with AI', 'AIで画像を生成');
-  String get homeEntryGallerySubtitle =>
-      _pick('海量精选美图', 'Curated wallpapers', '厳選画像が多数');
-  String get homeEntryDevicesSubtitle =>
-      _pick('管理我的设备', 'Manage my devices', 'デバイスを管理');
   String get homeBindSearchingTitle => _pick(
     '正在搜索附近电子纸设备',
     'Searching for nearby e-paper devices',
@@ -2006,14 +1982,6 @@ class AppL10n {
         '3. 電子ペーパーのBluetoothは正常で、スマホのBluetoothはオンですか？\n'
         '4. 電子ペーパーがスマホから離れすぎたり、遮蔽物はありませんか？',
   );
-  String get homeCastCameraSheetSubtitle =>
-      _pick('调用手机相机拍照', 'Use your phone camera to take a photo', 'スマホのカメラで撮影');
-  String get homeCastAlbumSheetSubtitle => _pick(
-    '从手机相册选择照片',
-    'Choose a photo from your phone album',
-    'スマホのアルバムから選択',
-  );
-  String get homeGreetingWelcome => _pick('欢迎使用 ', 'Welcome to ', 'ようこそ ');
   String get homeConnected => _pick('已连接', 'Connected', '接続済み');
   String get homeDisconnected => _pick('未连接', 'Not Connected', '未接続');
   String get homeConnectBluetooth =>
@@ -2600,7 +2568,7 @@ class AppL10n {
   /// 合并后宫格由三卡变两卡、卡片等分宽度，日语不再需要为 102 宽缩写。
   ///
   /// 2026-08-24 标题由「我的相册」改成「我的上传」（同步小程序 `mine.wxml`，旧 key
-  /// `mineMyGallery` 一并改名）。与 [homeEntryUploadsTitle] 文案相同、**故意各留一份**：
+  /// `mineMyGallery` 一并改名）。原与首页宫格那份文案相同、**故意各留一份**，首页那份 2026-12-24 已随改版删除：
   /// 首页宫格与「我的」页那张卡是两处产品件，以后只改一处时不该互相牵连。
   /// ⚠️ 卡片副标题的张数同日改取 `getUserInfo` 的 `imgCount`（上传口径，含投屏失败/已删），
   /// 与标题是同一个决定——目的地仍是「我的相册」页（投屏成功记录），别再把标题改回去。
@@ -2623,11 +2591,11 @@ class AppL10n {
     loaded ? '$value台' : '--台',
   );
 
-  /// 「我的 → 星币管理」行右侧的余额（对齐小程序 `.service-value` 的「剩余 N 星币」）。
+  /// 「我的 → 星币管理」行右侧的余额（对齐小程序 `.service-value` 的「剩余N星币」）。
   /// 余额还没到手时给 `--` 而不是 0：显示 0 会被当成「我的星币被清空了」。
   String mineStarBalanceText(int? value) {
     final amount = value?.toString() ?? '--';
-    return _pick('剩余 $amount 星币', '$amount stars left', '残り $amount スターコイン');
+    return _pick('剩余$amount星币', '$amount stars left', '残り $amount スターコイン');
   }
 
   // ── 设置 ──

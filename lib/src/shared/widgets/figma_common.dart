@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 
 import '../l10n/app_l10n.dart';
+import 'new_ui.dart';
 
 // 居中吐司：从这里 re-export，凡 import 本文件的页面可直接用 AppToast，无需再单独 import。
 export 'app_toast.dart';
@@ -26,12 +27,16 @@ class FigmaScreen extends StatelessWidget {
     this.background,
     this.resizeToAvoidBottomInset = true,
     this.onRefresh,
+    this.nuiTitle = false,
   }) : assert(
          onRefresh == null || scrollable,
          'onRefresh 需要一个可滚动的内容区：scrollable:false 时 RefreshIndicator 收不到下拉手势',
        );
 
   final String? title;
+
+  /// 新版 UI 几页的标题字号与颜色（16 / #2D2D2D，同小程序 `page-nav theme="nui"`）；其余页面保持原样。
+  final bool nuiTitle;
 
   /// 顶栏**标题位**的自定义内容；给了它就顶掉标题文字（[title] 仍需非 null，
   /// 否则整条顶栏连返回键一起不渲染）。
@@ -129,7 +134,7 @@ class FigmaScreen extends StatelessWidget {
       ),
       child: Scaffold(
         resizeToAvoidBottomInset: resizeToAvoidBottomInset,
-        backgroundColor: const Color(0xFFF2F5FC),
+        backgroundColor: kNuiPageColor,
         body: Stack(
           fit: StackFit.expand,
           children: [
@@ -140,6 +145,7 @@ class FigmaScreen extends StatelessWidget {
                   if (title != null)
                     FigmaTopBar(
                       title: title!,
+                      nuiTitle: nuiTitle,
                       centerContent: centerContent,
                       showBack: showBack,
                       onBack: onBack,
@@ -161,44 +167,15 @@ class FigmaScreen extends StatelessWidget {
   }
 }
 
-/// 默认页面背景：`bg02.jpg` 铺满（对应小程序全屏 `.mock-bg__image`，全部页面统一用同一张背景）。
-/// 加载失败回退到顶部浅蓝渐变过渡到底部白。
+/// 默认页面背景：全站统一的新版浅色底加飘带（见 [NuiPageBackground]）。
 ///
-/// ⚠️ 2026-08-21 换图：小程序把全站背景换成了
-/// `https://oss.boltfox.cn/prodFile/202608211340094498724.jpg`（浅蓝墙面 + 窗光），
-/// App 侧背景是**打进包里的本地图**，所以把同一张图落成 `assets/images/bg02.jpg`（与线上逐字节相同，
-/// 2026-08-27 复核 sha256 一致）。
-/// ⚠️ 2026-08-27：旧的暖白背景 `assets/images/bg01.png` 已**删除**（产品确认不会换回去了，
-/// 省下 1.1 MB 包体）。要再换背景就改本文件的默认值 + 各页写死的那几处，
-/// `grep -rn "assets/images/bg02.jpg" lib` 能列全。
+/// 2026-08-21 ~ 2026-12-24 用的是浅蓝墙面图 `bg02.jpg`；图还留在 `assets/images`，
+/// 要整体换回去，把这里、登录页 `AuthBackground` 和原生启动图一起换。
 class FigmaScreenBackground extends StatelessWidget {
-  const FigmaScreenBackground({super.key, this.asset = 'assets/images/bg02.jpg'});
-
-  final String asset;
+  const FigmaScreenBackground({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return Image.asset(
-      asset,
-      fit: BoxFit.cover,
-      errorBuilder: (context, error, stackTrace) {
-        return const DecoratedBox(
-          decoration: BoxDecoration(
-            gradient: LinearGradient(
-              begin: Alignment.topCenter,
-              end: Alignment.bottomCenter,
-              colors: [
-                Color(0xFFEAF1FB),
-                Color(0xFFF4F7FC),
-                Color(0xFFF2F5FC),
-              ],
-              stops: [0, 0.4, 1],
-            ),
-          ),
-        );
-      },
-    );
-  }
+  Widget build(BuildContext context) => const NuiPageBackground();
 }
 
 /// 响应式顶部导航条：全宽、标题居中（左右各留等宽槽位保证真正居中）。
@@ -206,6 +183,7 @@ class FigmaTopBar extends StatelessWidget {
   const FigmaTopBar({
     super.key,
     required this.title,
+    this.nuiTitle = false,
     this.centerContent,
     this.showBack = true,
     this.onBack,
@@ -213,6 +191,9 @@ class FigmaTopBar extends StatelessWidget {
   });
 
   final String title;
+
+  /// 见 [FigmaScreen.nuiTitle]。
+  final bool nuiTitle;
 
   /// 标题位的自定义内容（见 [FigmaScreen.centerContent]）。非空时替换标题文字，
   /// 位置不变——仍然是屏幕水平居中。
@@ -240,7 +221,12 @@ class FigmaTopBar extends StatelessWidget {
                     maxLines: 1,
                     overflow: TextOverflow.ellipsis,
                     textAlign: TextAlign.center,
-                    style: FigmaTextStyles.navigationTitle,
+                    style: nuiTitle
+                        ? FigmaTextStyles.navigationTitle.copyWith(
+                            color: const Color(0xFF2D2D2D),
+                            fontSize: 16,
+                          )
+                        : FigmaTextStyles.navigationTitle,
                   ),
                 ),
           ),
@@ -248,8 +234,8 @@ class FigmaTopBar extends StatelessWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: Padding(
-                // 9 + (44-30)/2 = 16：命中区扩到 44 后保持圆钮视觉位置不变。
-                padding: const EdgeInsets.only(left: 9),
+                // 10 + (44-32)/2 = 16：命中区扩到 44，圆钮左缘仍落在 16。
+                padding: const EdgeInsets.only(left: 10),
                 child: FigmaBackButton(
                   onTap: onBack ?? () => Navigator.maybePop(context),
                 ),
@@ -269,76 +255,25 @@ class FigmaTopBar extends StatelessWidget {
   }
 }
 
-/// 顶部返回按钮：整颗按钮就是一张 `ai-back-button.png`
-/// （2026-07-31 起两端统一换成这张，对应小程序 `page-nav` 的 `.nav-back-image`；
-/// 原来的 `return-round-icon.png` + `return-arrow-icon.png` 两图叠加已废弃）。
+/// 顶部返回按钮：新版浅灰圆钮加细箭头（见 [NuiBackCircle]，同小程序 `page-nav`），全站统一。
 class FigmaBackButton extends StatelessWidget {
   const FigmaBackButton({super.key, this.onTap});
 
   final VoidCallback? onTap;
 
-  /// 图源画布尺寸(136)里「看得见的白色圆角方块」只占 48.5%，四周全是透明投影留白，
-  /// 所以要画到 62 白块才是 30 —— 与换图前的圆钮等大、左边缘同样落在 16。
-  static const double _artSize = 62;
-
-  /// 投影是往下糊的，白块在画布里偏上 5.15%（画布 136 里偏上 7px）。
-  /// 直接居中会看着偏高，整张图要再往下推自身高度的 5.15%，
-  /// 居中的才是「白块」而不是「图+投影」。
-  static const double _artDownShift = _artSize * 0.0515;
-
   @override
   Widget build(BuildContext context) {
-    // 视觉仍是 30×30 的圆角方块，但命中区扩到 44×44（无障碍最小触达），
-    // 并补语义标签让读屏器可识别（此前全 App 顶栏返回键对读屏器不可见）。
+    // 圆钮 32，命中区扩到 44×44（无障碍最小触达），并补语义标签让读屏器可识别。
     return Semantics(
       button: true,
       label: MaterialLocalizations.of(context).backButtonTooltip,
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: SizedBox(
+        child: const SizedBox(
           width: 44,
           height: 44,
-          // OverflowBox：让 62 的图画得出 44 的命中盒（多出来的只有透明投影），
-          // 命中仍按 44 算 —— 对齐小程序给溢出图片加的 pointer-events:none。
-          child: OverflowBox(
-            maxWidth: _artSize,
-            maxHeight: _artSize,
-            child: _backButtonArt(),
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _backButtonArt() {
-    return Transform.translate(
-      offset: const Offset(0, _artDownShift),
-      child: Image.asset(
-        'assets/images/ai-back-button.png',
-        width: _artSize,
-        height: _artSize,
-        fit: BoxFit.contain,
-        // 图丢了也要还原「30 的白色圆角方块 + 箭头」这个视觉，不能掉到 62 的空盒。
-        // 兜底图是自己画的、没有投影，所以要把上面为投影补的下移抵消掉。
-        errorBuilder: (context, error, stackTrace) => Transform.translate(
-          offset: const Offset(0, -_artDownShift),
-          child: Center(
-            child: Container(
-              width: 30,
-              height: 30,
-              alignment: Alignment.center,
-              decoration: BoxDecoration(
-                color: Colors.white.withValues(alpha: 0.78),
-                borderRadius: BorderRadius.circular(10),
-              ),
-              child: const Icon(
-                Icons.arrow_back_rounded,
-                color: Color(0xFF565D67),
-                size: 18,
-              ),
-            ),
-          ),
+          child: Center(child: NuiBackCircle()),
         ),
       ),
     );

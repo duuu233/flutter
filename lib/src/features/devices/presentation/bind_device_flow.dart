@@ -354,7 +354,8 @@ class _BindDeviceFlowPageState extends State<BindDeviceFlowPage> {
         nameLoading: _namesLoading,
         subtitle: '',
         deviceId: code.isNotEmpty ? code : wifi.wifiDeviceNo,
-        thumbAsset: DeviceThumb.ofScanName(scanName),
+        // WiFi 版设备图按查到的屏幕尺寸分大 / 中 / 小，查到之前先用大图
+        thumbAsset: DeviceThumb.ofWifi(size),
         wifi: true,
         specLoading: lookup.loading,
         specUnknown: !lookup.loading && product == null,

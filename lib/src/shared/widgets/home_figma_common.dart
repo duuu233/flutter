@@ -10,7 +10,7 @@ import '../../device/device_thumb.dart';
 ///
 /// ⚠️ 2026-08-21 删掉了 `FigmaHomeBackground`：它是**全项目没人用**的死类，
 /// 而且引用的 `home_background.png` / `home_wave_overlay.png` **两张图从来就不在仓库里**
-/// （靠 errorBuilder 兜着才没炸）。页面背景统一走 `FigmaScreenBackground`（bg02.jpg）。
+/// （靠 errorBuilder 兜着才没炸）。页面背景统一走 `FigmaScreenBackground`。
 class FigmaHomeAssetImage extends StatelessWidget {
   const FigmaHomeAssetImage({
     super.key,

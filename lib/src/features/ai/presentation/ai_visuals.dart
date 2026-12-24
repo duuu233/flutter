@@ -5,8 +5,7 @@
 /// `assets/images/ai-*.png` 里与小程序**同一批**的位图，不再用 Material 字体图标 ——
 /// 两端图标形状必须一致，字体图标做不到。
 ///
-/// ⚠️ 背景图本轮不同步（用户指定「flutter 先不改背景图」）：两页仍用全 App 统一的
-/// `FigmaScreenBackground`，没有跟着小程序换成 AI 那张 OSS 全屏图。
+/// 页面背景用全 App 统一的 `FigmaScreenBackground`。
 library;
 
 import 'package:flutter/material.dart';
@@ -47,6 +46,3 @@ const Color kAiOrangeStrong = Color(0xFFFF6F25);
 const Color kAiText = Color(0xFF555555);
 const Color kAiTextStrong = Color(0xFF292929);
 const Color kAiTextMuted = Color(0xFF8B8B8B);
-
-/// 页面兜底底色：背景图没加载出来时露出的颜色（取自小程序 `.ai-root` 的 background）。
-const Color kAiPageFallback = Color(0xFFF8F5EF);

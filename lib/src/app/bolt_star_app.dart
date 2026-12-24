@@ -22,6 +22,7 @@ import '../shared/widgets/app_toast.dart';
 import '../shared/widgets/app_widgets.dart' show AppLoadingDialog;
 import '../shared/widgets/debug_log_overlay.dart';
 import '../shared/widgets/force_update_dialog.dart';
+import '../shared/widgets/new_ui.dart';
 import '../state.dart';
 import 'app_theme.dart';
 
@@ -70,11 +71,11 @@ Widget _rootTransitionBuilder(Widget child, Animation<double> animation) {
 /// 为什么需要这一层：`home` 底下没有任何东西负责铺底（路由本体不绘制背景），
 /// 交叉淡入时两页各自半透明，合成后的覆盖率不足 1，会直接透到引擎的黑色底色。
 /// 表现就是切换中间画面整体压暗一下——用户反馈的「闪了一下」。
-/// 垫上与闪屏/登录页同一张 `bg02.jpg` 后，背景层在整个切换过程中恒等于它，
+/// 垫上与闪屏/登录页同一套背景后，背景层在整个切换过程中恒等于它，
 /// 只有前景内容（LOGO ↔ 登录表单）在淡入淡出，视觉上完全没有明暗跳变。
 ///
 /// `previousChildren.isNotEmpty` 恰好等价于「正在切换」：切换结束后旧页条目被
-/// 移除，这层随之不再构建，稳态零开销（不会常驻一张全屏图做无谓的 overdraw）。
+/// 移除，这层随之不再构建，稳态零开销（不会常驻一层全屏背景做无谓的 overdraw）。
 /// [AnimatedSwitcher] 内部给每个条目都包了 KeyedSubtree，插不插这一层都按 key
 /// 复用 Element，不会打断正在进行的动画。
 Widget _rootTransitionLayout(
@@ -91,23 +92,12 @@ Widget _rootTransitionLayout(
   );
 }
 
-/// 切换期间的兜底背景：与 [SplashPage] / [AuthPage] 同一张背景图。
+/// 切换期间的兜底背景：与 [SplashPage] / [AuthPage] 同一套背景。
 class _RootTransitionBackdrop extends StatelessWidget {
   const _RootTransitionBackdrop();
 
   @override
-  Widget build(BuildContext context) {
-    // 图早在闪屏就进了 ImageCache，这里不会有解码延迟；加载失败回退到纯色，
-    // 至少保证不透到黑底（这层的唯一职责就是「不透明」）。
-    return ColoredBox(
-      color: const Color(0xFFF7FAFF),
-      child: Image.asset(
-        'assets/images/bg02.jpg',
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) => const SizedBox.expand(),
-      ),
-    );
-  }
+  Widget build(BuildContext context) => const NuiPageBackground();
 }
 
 /// 联调日志的路由观察者（「页面 → 路由」）：单例，避免 MaterialApp 重建时换实例。

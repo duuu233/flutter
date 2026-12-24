@@ -1,20 +1,17 @@
 import 'dart:async';
-import 'dart:io';
-import 'package:cached_network_image/cached_network_image.dart';
-import 'package:flutter/material.dart';
-// home_main_view.dart 里的 _CollapsibleGap 自带一个 RenderBox（可压缩留白，
-// 固有高度记 0），需要 rendering 层的类型；part 文件不能单独 import，只能挂在这里。
-import 'package:flutter/rendering.dart';
-import 'package:image_picker/image_picker.dart';
+import 'dart:math' as math;
 
+import 'package:flutter/material.dart';
+
+import '../../../device/device_thumb.dart';
 import '../../../shared/l10n/app_l10n.dart';
 
 import '../../../routes/app_routes.dart';
-import '../../../shared/avatar_upload.dart';
 import '../../../shared/permission_gate.dart';
 import '../../../shared/widgets/app_toast.dart';
 import '../../../shared/widgets/app_widgets.dart';
 import '../../../shared/widgets/low_battery_tip.dart';
+import '../../../shared/widgets/new_ui.dart';
 import '../../../state.dart';
 import '../../ai/ai_entry.dart';
 import '../../cast/cast_photo_picker.dart';
@@ -29,8 +26,8 @@ import '../../../shared/tap_guard.dart';
 // 首页拆分为同一个库（library）下的多个 part 文件，便于按职责浏览：
 part 'home_main_view.dart'; // 首页主视图（已绑定 / 未绑定）
 part 'home_bind_device_view.dart'; // 绑定设备流程（搜索 / 未找到 / 已找到）
-part 'home_sheets.dart'; // 底部弹层（提示 / 投屏方式 / 扫描帮助）
-part 'home_widgets.dart'; // 背景与各类展示型叶子组件、画笔
+part 'home_sheets.dart'; // 底部弹层（提示 / 扫描帮助）
+part 'home_widgets.dart'; // 各类展示型叶子组件
 part 'home_text_styles.dart'; // 统一文字样式
 
 /// 绑定流程所处的子场景。
@@ -68,9 +65,9 @@ enum _DebugScene {
 /// | --- | --- |
 /// | 首页-已绑定设备 | `_bindMode == none` 且 [_activeDevice] != null |
 /// | 首页-未绑定设备 | `_bindMode == none` 且 [_activeDevice] == null |
-/// | 首页-已绑定设备-拍照or相册 | 已绑定时点「选择投屏方式」→ [_CastMethodSheet] |
-/// | 首页-未绑定设备-立即绑定 | 未绑定时点拍照/相册 → [_DeviceNoticeSheet] |
-/// | 首页-未绑定设备-重新连接 | 设备未连接时点拍照/相册 → [_DeviceNoticeSheet] |
+/// | 首页-已绑定设备-选择投屏方式 | 点「上传照片」且设备就绪 → [CastPhotoPicker.chooseSourceOrGallery] |
+/// | 首页-未绑定设备-立即绑定 | 未绑定时点「上传照片」→ [_DeviceNoticeSheet] |
+/// | 首页-未绑定设备-重新连接 | 设备未连接时点「上传照片」→ [_DeviceNoticeSheet] |
 /// | 绑定设备-搜索设备 | `_bindMode == searching` |
 /// | 绑定设备-未搜索到设备 | `_bindMode == notFound` |
 /// | 绑定设备-已搜索到设备 | `_bindMode == found` |
@@ -89,8 +86,6 @@ class HomePage extends StatefulWidget {
 }
 
 class _HomePageState extends State<HomePage> with RouteAware {
-  String? _pendingAvatarPath;
-  bool _updatingAvatar = false;
   bool _openingDeviceList = false;
 
   // ================= 调试开关（调样式用，发布前改回 null）=================
@@ -252,9 +247,6 @@ class _HomePageState extends State<HomePage> with RouteAware {
       }
     }
 
-    // 全ページ共通背景 bg02.jpg（小程序は首页/绑定流程とも同一 mock-bg 背景）。
-    const backgroundAsset = 'assets/images/bg02.jpg';
-
     // 设备列表首屏还没回来时先显示 loading：否则首帧必然先渲染一次「未绑定」绑定引导页，
     // 接口回来再跳成设备卡片（对齐小程序 home.js 的 pageLoading:true 门控）。
     // 不判 isLoggedIn —— App 强制登录（见 bolt_star_app.dart），能进到首页就一定已登录。
@@ -263,19 +255,16 @@ class _HomePageState extends State<HomePage> with RouteAware {
     return Stack(
       fit: StackFit.expand,
       children: [
-        _HomeBackground(asset: backgroundAsset),
+        const NuiPageBackground(),
         SafeArea(
           child: bindMode == _HomeBindMode.none
               ? (waitingDevices && _debugScene == null
                     ? const PageLoading()
                     : _HomeMainView(
-                        state: widget.state,
                         activeDevice: activeDevice,
                         devices: widget.state.devices,
                         onBindDevice: _startScan,
                         onAddDevice: _startScan,
-                        pendingAvatarPath: _pendingAvatarPath,
-                        onChangeAvatar: _changeAvatar,
                         onDeviceChanged: (device) {
                           widget.state.selectDevice(device.id);
                         },
@@ -286,16 +275,8 @@ class _HomePageState extends State<HomePage> with RouteAware {
                         onConnectDevice: (device) {
                           _ensureConnected(device.id);
                         },
-                        onShowCastSheet: _showCastMethodSheet,
                         // 防重复点击（2026-11-04 同小程序 tapGuard，key projection）
-                        onCamera: () => TapGuard.run(this, 'projection', () => _startCast(ImageSourceType.camera)),
-                        onAlbum: () => TapGuard.run(this, 'projection', () => _startCast(ImageSourceType.album)),
-                        // 六宫格另外三项（2026-08-21 同步小程序）：
-                        // 「我的上传」= 我的相册页（与「我的」页那张卡同一个目的地）；
-                        // AI / 官方图库原来在底栏中间两格，现在从首页进，目标页一字未变。
-                        onOpenUploads: () => Navigator.of(
-                          context,
-                        ).pushNamed<void>(AppRoutes.figmaGallery),
+                        onUpload: () => TapGuard.run(this, 'projection', _startUpload),
                         onOpenAi: () => openAiChat(context, widget.state),
                         onOpenGallery: () => openOfficialGallery(context),
                         onOpenMine: widget.onOpenMine,
@@ -349,53 +330,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
     });
   }
 
-  /// 首页头像入口：选择后立即本地回显并上传，对齐小程序 `onChooseAvatar`。
-  Future<void> _changeAvatar() async {
-    if (_updatingAvatar) {
-      return;
-    }
-    XFile? file;
-    try {
-      // 与「账户资料」页同参数（AvatarUpload）：原生降采样到 512px/JPEG85。
-      // 原来不带参数直接取相机原图（4~12MB），解码后是 ~48MB 位图瞬间进内存，
-      // 且原图整个上传——头像只在 36lp 圆圈里展示，两个入口必须同一行为。
-      file = await ImagePicker().pickImage(
-        source: ImageSource.gallery,
-        maxWidth: AvatarUpload.maxEdge,
-        maxHeight: AvatarUpload.maxEdge,
-        imageQuality: 85,
-      );
-    } catch (_) {
-      if (mounted) {
-        AppToast.warn(context, AppL10n.of(context).accAvatarUpdateFailed);
-      }
-      return;
-    }
-    if (file == null || !mounted) {
-      return;
-    }
-    // 兜底压缩到 ≤100KB（与「账户资料」页同一逻辑），再本地回显并上传。
-    final path = await AvatarUpload.ensureUnderLimit(file.path);
-    if (!mounted) {
-      return;
-    }
-
-    _updatingAvatar = true;
-    setState(() => _pendingAvatarPath = path);
-    final feedback = await widget.state.updateAvatar(path);
-    if (!mounted) {
-      return;
-    }
-    _updatingAvatar = false;
-    setState(() => _pendingAvatarPath = null);
-    if (feedback.success) {
-      AppToast.show(context, AppL10n.of(context).accAvatarUpdated);
-    } else {
-      AppToast.warn(context, AppL10n.of(context).accAvatarUpdateFailed);
-    }
-  }
-
-  /// 六宫格「我的设备」进设备列表。锁住重复点击，避免同一列表页被连续压栈（与设备卡进详情共用一把锁）。
+  /// 宫格「我的设备」进设备列表。锁住重复点击，避免同一列表页被连续压栈（与设备卡进详情共用一把锁）。
   Future<void> _openDeviceList() async {
     if (_openingDeviceList) {
       return;
@@ -440,8 +375,9 @@ class _HomePageState extends State<HomePage> with RouteAware {
     _closeBindFlow();
   }
 
-  /// 投屏入口：未绑定 / 未连接时先弹提示，否则进入拍照 / 相册流程。
-  Future<void> _startCast(ImageSourceType source) async {
+  /// 宫格「上传照片」：先过绑定、连接 / 在线检查，再弹「选择投屏方式」（拍照 / 相册 / 官方图库），
+  /// 与设备详情、我的设备、投屏结果页同一个弹层。
+  Future<void> _startUpload() async {
     final activeDevice = _activeDevice;
     if (activeDevice == null) {
       final l10n = AppL10n.of(context);
@@ -474,11 +410,21 @@ class _HomePageState extends State<HomePage> with RouteAware {
       }
     }
 
+    final choice = await CastPhotoPicker.chooseSourceOrGallery(context);
+    if (choice == null || !mounted) {
+      return;
+    }
+    if (choice == CastSheetChoice.gallery) {
+      openOfficialGallery(context);
+      return;
+    }
+    final fromCamera = choice == CastSheetChoice.camera;
+
     List<String> imagePaths;
     try {
       // 统一走 CastPhotoPicker：选图时就用平台原生解码器把长边降到 1920，
       // 避免把 4~12MB 的相机原图整个传给后端（投屏耗时大头在上传，不在 BLE）。
-      imagePaths = (source == ImageSourceType.camera)
+      imagePaths = fromCamera
           ? await CastPhotoPicker.takePhoto()
           : await CastPhotoPicker.pickFromAlbum();
     } catch (_) {
@@ -491,9 +437,7 @@ class _HomePageState extends State<HomePage> with RouteAware {
       return;
     }
     widget.state.setPermission(
-      source == ImageSourceType.camera
-          ? PermissionKind.camera
-          : PermissionKind.album,
+      fromCamera ? PermissionKind.camera : PermissionKind.album,
       true,
     );
 
@@ -567,27 +511,6 @@ class _HomePageState extends State<HomePage> with RouteAware {
           onPressed: () {
             Navigator.of(context).pop();
             onPressed();
-          },
-        );
-      },
-    );
-  }
-
-  /// 「选择投屏方式」弹层。
-  Future<void> _showCastMethodSheet() async {
-    await showModalBottomSheet<void>(
-      context: context,
-      isScrollControlled: true,
-      backgroundColor: Colors.transparent,
-      builder: (context) {
-        return _CastMethodSheet(
-          onCamera: () {
-            Navigator.of(context).pop();
-            TapGuard.run(this, 'projection', () => _startCast(ImageSourceType.camera));
-          },
-          onAlbum: () {
-            Navigator.of(context).pop();
-            TapGuard.run(this, 'projection', () => _startCast(ImageSourceType.album));
           },
         );
       },

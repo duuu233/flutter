@@ -6,7 +6,7 @@ import '../../../state.dart';
 import 'package:BoltStar/src/shared/widgets/figma_common.dart';
 
 /// 操作指南页面，对照小程序 `subpackages/settings/guide` 还原：
-/// 一张玻璃卡内的可展开常见问题列表（带 `why-icon01` 问号图标）。
+/// 一张玻璃卡内的可展开常见问题列表（每条前面是橙色圈号）。
 /// 搜索模块已按产品要求移除（2026-07-17）。
 ///
 /// 两条与后端相关的约定（2026-07-19）：
@@ -127,8 +127,9 @@ class _GuidePageState extends State<GuidePage> {
                             )
                           : Column(
                               children: [
-                                for (final faq in items)
+                                for (final (index, faq) in items.indexed)
                                   _GuideItem(
+                                    number: index + 1,
                                     item: faq,
                                     expanded: _expanded.contains(faq.id),
                                     onTap: () => _toggle(faq),
@@ -146,11 +147,14 @@ class _GuidePageState extends State<GuidePage> {
 
 class _GuideItem extends StatelessWidget {
   const _GuideItem({
+    required this.number,
     required this.item,
     required this.expanded,
     required this.onTap,
   });
 
+  /// 序号，从 1 开始。
+  final int number;
   final FaqArticle item;
   final bool expanded;
   final VoidCallback onTap;
@@ -171,16 +175,33 @@ class _GuideItem extends StatelessWidget {
           behavior: HitTestBehavior.opaque,
           onTap: onTap,
           child: ConstrainedBox(
-            constraints: const BoxConstraints(minHeight: 39),
+            constraints: const BoxConstraints(minHeight: 48),
             child: Row(
               children: [
-                Image.asset(
-                  'assets/images/why-icon01.png',
-                  width: 20,
-                  height: 20,
-                  fit: BoxFit.contain,
+                // 画出来的圈号，不用 Unicode ①②③：条数超过 20 也照样显示
+                Container(
+                  width: 17,
+                  height: 17,
+                  padding: const EdgeInsets.all(1),
+                  alignment: Alignment.center,
+                  decoration: BoxDecoration(
+                    shape: BoxShape.circle,
+                    border: Border.all(color: const Color(0xFFFF6A20)),
+                  ),
+                  child: FittedBox(
+                    fit: BoxFit.scaleDown,
+                    child: Text(
+                      '$number',
+                      style: const TextStyle(
+                        color: Color(0xFFFF6A20),
+                        fontSize: 10,
+                        fontWeight: FontWeight.w600,
+                        height: 1,
+                      ),
+                    ),
+                  ),
                 ),
-                const SizedBox(width: 4),
+                const SizedBox(width: 7),
                 Expanded(
                   child: Text(
                     item.question,
@@ -188,7 +209,7 @@ class _GuideItem extends StatelessWidget {
                       color: Color(0xFF4A505A),
                       fontSize: 14,
                       fontWeight: FontWeight.w400,
-                      height: 1.2,
+                      height: 1.4,
                     ),
                   ),
                 ),
@@ -205,7 +226,8 @@ class _GuideItem extends StatelessWidget {
         ),
         if (expanded)
           Padding(
-            padding: const EdgeInsets.only(left: 19, bottom: 9),
+            // 左缘与标题文字对齐：圈号 17 + 间距 7
+            padding: const EdgeInsets.only(left: 24, bottom: 9),
             child: Container(
               width: double.infinity,
               padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 11),

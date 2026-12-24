@@ -11,6 +11,7 @@ import 'package:BoltStar/src/shared/widgets/app_dialog.dart';
 import 'package:BoltStar/src/shared/widgets/app_widgets.dart';
 import 'package:BoltStar/src/shared/widgets/device_filter_chip.dart';
 import 'package:BoltStar/src/shared/widgets/figma_common.dart';
+import 'package:BoltStar/src/shared/widgets/new_ui.dart';
 import '../../cast/cast_upload_limit.dart';
 import '../../cast/presentation/cast_preview_page.dart';
 import '../../cast/recast_download.dart';
@@ -1030,8 +1031,6 @@ class _GalleryPageState extends State<GalleryPage> with RouteAware {
       centerContent: _filterOptions.isEmpty ? null : _buildDeviceFilterChip(),
       scrollable: false,
       bodyPadding: EdgeInsets.zero,
-      // 全ページ共通背景 bg02.jpg（小程序は全画面 mock-bg = 単一背景）。
-      background: Image.asset('assets/images/bg02.jpg', fit: BoxFit.cover),
       // 四分支互斥链（loading 优先）：接口没回来之前只显示 loading，绝不先渲染空态；
       // 刷新失败且本地无数据 → 「加载失败 + 重试」（断网时不能误显示「还没有照片」）。
       body: _loading || !state.devicesLoaded
@@ -1303,19 +1302,7 @@ class _GalleryTile extends StatelessWidget {
         child: Stack(
           fit: StackFit.expand,
           children: [
-            DecoratedBox(
-              decoration: BoxDecoration(
-                gradient: LinearGradient(
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
-                  colors: [
-                    record.color.withValues(alpha: 0.92),
-                    record.color.withValues(alpha: 0.5),
-                    const Color(0xFFF3F2F0),
-                  ],
-                ),
-              ),
-            ),
+            const ColoredBox(color: kNuiPhotoBackdrop),
             if (record.thumbUrl?.trim().isNotEmpty == true)
               Positioned.fill(
                 child: CachedNetworkImage(
@@ -1323,7 +1310,7 @@ class _GalleryTile extends StatelessWidget {
                   // 列表只取缩略图 imgThumb（无则回退 img），对齐小程序 list.wxml 的 item.imgThumb。
                   imageUrl: record.thumbUrl!,
                   // aspectFit：完整显示、保持比例不裁切不拉伸（对齐小程序 list.wxml mode=aspectFit），
-                  // 留白落在下方色块渐变上；避免 cover 中心裁切与后端记录 img 比例不一致。
+                  // 留白落在下方暖白底色上；避免 cover 中心裁切与后端记录 img 比例不一致。
                   fit: BoxFit.contain,
                   // 3 列网格瓦片约 120lp，按物理像素解码：原图(≤1920 长边)解码位图
                   // ~11MB/张，一页 100 张远超 ImageCache 100MB 上限，滚动时反复

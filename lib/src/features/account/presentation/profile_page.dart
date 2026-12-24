@@ -150,7 +150,7 @@ class _ProfilePageState extends State<ProfilePage> {
   }
 
   /// 点头像仅选择并本地回显；与小程序一致，头像和昵称在点「保存资料」时一起提交。
-  /// 尺寸/体积约束与兜底压缩统一走 [AvatarUpload]（与首页换头像入口共用）。
+  /// 尺寸/体积约束与兜底压缩统一走 [AvatarUpload]。
   Future<void> _pickAvatar() async {
     final picker = ImagePicker();
     final XFile? file;

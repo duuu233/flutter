@@ -7,6 +7,7 @@ import '../../../routes/app_routes.dart';
 import '../../../shared/l10n/app_l10n.dart';
 import '../../../shared/widgets/app_toast.dart';
 import '../../../shared/widgets/app_widgets.dart';
+import '../../../shared/widgets/new_ui.dart';
 import '../../../state.dart';
 import '../data/email_history.dart';
 import '../data/wechat_authorization_client.dart';
@@ -38,7 +39,7 @@ class _AuthPageState extends State<AuthPage>
   /// 入场动效：表单整体上浮 16px 落位。
   ///
   /// 根节点（闪屏 ↔ 登录页 ↔ 主壳层）是 fade-through 切换，而闪屏和本页共用同一张
-  /// 背景图 bg02.jpg，真正在换的只有前景内容——不给前景加位移的话观感就是「没有动效」。
+  /// 背景，真正在换的只有前景内容——不给前景加位移的话观感就是「没有动效」。
   /// 这里给表单补一个上浮：位移是 Transform，不参与布局，不影响键盘弹起时的滚动。
   /// 本页只在「登出后」和「冷启动未登录」时挂载一次，动画不会反复播放。
   late final AnimationController _entryController = AnimationController(
@@ -121,7 +122,7 @@ class _AuthPageState extends State<AuthPage>
         // 键盘弹起时压缩视口并允许滚动（配合 _AuthCanvas 的 SingleChildScrollView），
         // 否则小屏上登录按钮被键盘盖住，用户必须先收起键盘。
         resizeToAvoidBottomInset: true,
-        backgroundColor: const Color(0xFFF7FAFF),
+        backgroundColor: kNuiPageColor,
         body: Stack(
           fit: StackFit.expand,
           children: [

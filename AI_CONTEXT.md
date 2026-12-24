@@ -508,6 +508,14 @@ message substrings.
   if we cannot reach that device, neither half runs — no `0x12` was ever sent, so dropping records
   would lose them without the user touching the device. A failing `0x01` mask read is likewise
   non-blocking: it is only an optimisation, its failure must not take the record half down with it.
+- 2026-12-24 (new UI, mirrors the mini program). Shared skin lives in
+  `lib/src/shared/widgets/new_ui.dart`: page background (painted, no image), cards, section titles,
+  back button and the tab bar used by both Home and Mine. Do not draw per-page copies. The native
+  launch images are generated from the same ribbon data by `tools/page-bg/gen_page_bg.py`; change
+  both together. Home entries are Upload Photo / AI / Official Gallery / My Devices; Upload Photo
+  checks the device first, then opens the shared cast-method sheet. `DeviceThumb` picks WiFi frames
+  first, by `sizeModel`. Not yet run through analyze/test or a real device. See
+  [New UI sync](docs/history/2026-12/2026-12-24-new-ui-sync.md).
 - 2026-12-17 (My Uploads, both frame types). A record deletion timeout or connection failure leaves
   the outcome unconfirmed. Keep the affected record IDs for the latest batch on this page. Show
   a refresh action even on cached thumbnails. Other failed thumbnails offer the same read-only

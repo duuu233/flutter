@@ -30,10 +30,10 @@ void main() {
     final detail = home.substring(home.indexOf('Future<void> _openDeviceDetail(DeviceItem device) async {'));
     expect(detail, contains('widget.state.selectDevice(device.id);'));
     expect(detail, contains('pushNamed<void>(AppRoutes.figmaDeviceDetails, arguments: device.id)'));
-    expect(home, contains('pushNamed<void>(AppRoutes.figmaMyDevices);'), reason: '六宫格「我的设备」不带参数');
+    expect(home, contains('pushNamed<void>(AppRoutes.figmaMyDevices);'), reason: '宫格「我的设备」不带参数');
     expect(home.contains('MyDevicesTab'), isFalse);
     expect(mainView, contains('onOpenDevice: onOpenDeviceCard,'));
-    expect(mainView, contains('onTap: onOpenDevices,'), reason: '六宫格「我的设备」仍走无参入口');
+    expect(mainView, contains('onTap: onOpenDevices,'), reason: '宫格「我的设备」仍走无参入口');
     expect(widgets, contains('onOpenDevices: () => widget.onOpenDevice('));
     // 详情路由按设备类型分流：WiFi 版进 WiFi 详情
     expect(routes, contains('if (state.deviceById(detailDeviceId).isWifi) {'));
@@ -55,7 +55,8 @@ void main() {
     expect(cards, contains('_DeviceCard('));
     expect(cards, contains('if (_devices.isEmpty) {'));
     expect(cards, contains('title: l10n.devEmptyTitle,'), reason: '空态标题「暂无设备」');
-    expect(cards, contains('l10n.devTotalDevices(_devices.length)'), reason: '设备数是全部设备');
+    // 2026-12-24 新版 UI：设备数挪到列表上方，与添加按钮同一行
+    expect(page, contains('l10n.devTotalDevices(_devices.length)'), reason: '设备数是全部设备');
   });
 
   test('排序：页面按 sortMyDevices 排（已连接蓝牙 → 在线 WiFi → 未连接蓝牙 → 离线 WiFi）', () {

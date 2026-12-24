@@ -7,12 +7,10 @@ import 'presentation/ai_chat_page.dart';
 
 /// AI助手入口开关（对齐小程序 `components/custom-tabbar` 的 `aiEntryEnabled`）。
 ///
-/// 2026-08-19 起**正式开放**（小程序侧 `aiEntryEnabled: true` 已开放在先）：首页/我的的
-/// 自绘底部 tab 栏中间多出「AI助手」一格，点它调 [openAiChat]。两个 tab 各画各的栏，
-/// 所以入口在 `home_widgets._HomeTabBar` 与 `mine_page._MineTabBar` **两处**。
+/// 2026-08-19 起**正式开放**（小程序侧 `aiEntryEnabled: true` 已开放在先）；入口是首页宫格的
+/// 「AI创作」（见 `home_main_view.dart`），点它调 [openAiChat]。
 ///
-/// 保留这个开关只为后续灰度/应急下线（同小程序注释口径）。改回 `false` 时底栏自动缩回
-/// 「首页 / 我的」两格，此时仍可走「硬件联调调试台」底部暗门（口令 [kAiEntryGateCode]）
+/// 保留这个开关只为后续灰度/应急下线（同小程序注释口径）。改回 `false` 时宫格不画这张卡，此时仍可走「硬件联调调试台」底部暗门（口令 [kAiEntryGateCode]）
 /// 进入验收——但调试台只在 debug 构建可达（见 `routes/app_routes.dart`），
 /// **正式包关掉开关就等于整块功能不可见**。
 const bool kAiEntryEnabled = true;

@@ -45,6 +45,22 @@ class _DevicesPageState extends State<DevicesPage> with RouteAware {
   /// 每次进页都对已连接那台放一遍就成了无意义的入场噪音。
   bool _promotionPrimed = false;
 
+  /// 进页等 WiFi 版在线状态的上限，超时就先按已有状态排。
+  static const Duration _wifiStatusWait = Duration(seconds: 3);
+
+  /// 首次渲染列表前 WiFi 版状态是否已经有结果（同小程序 `prefetchWifiStatus`）：没有结果时都按不在线排在最后，
+  /// 查回来又往上跳，页面会闪，所以先等齐再排序、一次显示。状态有全局缓存，首页查过的不用再等。
+  late bool _wifiStatusSettled = _hasAllWifiStatus();
+
+  bool _hasAllWifiStatus() =>
+      widget.state.devicesLoaded &&
+      widget.state.devices.every(
+        (device) =>
+            !device.isWifi ||
+            WifiStatusStore.instance.of(device.id).status !=
+                WifiOnlineStatus.loading,
+      );
+
   /// WiFi 版状态推送（同小程序 device/list watchWifiDevices）：本页可见时订阅，收到推送重查那一台，
   /// 长连接重连成功全部重查；进下一页时退订，回来再订。
   late final WifiWatch _wifiWatch = WifiWatch(
@@ -147,10 +163,25 @@ class _DevicesPageState extends State<DevicesPage> with RouteAware {
       return;
     }
     // WiFi 版设备的在线 / 信号 / 电量（IoT 云端，不走蓝牙）：沿用上一次的结果先显示，查询回来再替换
-    WifiStatusStore.instance.refreshAll(widget.state.devices);
+    final statuses = [
+      for (final device in widget.state.devices)
+        if (device.isWifi) WifiStatusStore.instance.refresh(device),
+    ];
     // 轮播中标记：随每次拉列表（含从轮播设置页返回的 didPopNext）重查（2026-11-02 同小程序）
     WifiSlideshowStore.instance.refreshAll(widget.state.devices);
     _wifiWatch.update(widget.state.devices);
+    if (!_wifiStatusSettled) {
+      // 刚拉到列表时可能多出还没查过的 WiFi 版，等它们回来再显示；没回来的之后照常回填
+      if (!_hasAllWifiStatus()) {
+        await Future.wait(
+          statuses,
+        ).timeout(_wifiStatusWait, onTimeout: () => const []);
+        if (!mounted) {
+          return;
+        }
+      }
+      setState(() => _wifiStatusSettled = true);
+    }
     for (final device in widget.state.devices) {
       if (device.connected) {
         await widget.state.refreshConnectedDeviceInfo(device.id);
@@ -176,7 +207,7 @@ class _DevicesPageState extends State<DevicesPage> with RouteAware {
         _notePromotion(connectedId);
         return MyDevicesPage(
           // 首屏未出结果前显示 loading，不先闪空列表。
-          loading: !state.devicesLoaded,
+          loading: !state.devicesLoaded || !_wifiStatusSettled,
           loadError: state.devicesLoadError,
           onRefresh: _reload,
           promotedDeviceId: _promotedId,

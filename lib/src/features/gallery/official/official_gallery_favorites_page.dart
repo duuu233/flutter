@@ -206,7 +206,6 @@ class _OfficialGalleryFavoritesPageState
       title: l10n.galleryFavoritesTitle,
       scrollable: false,
       bodyPadding: EdgeInsets.zero,
-      background: Image.asset('assets/images/bg02.jpg', fit: BoxFit.cover),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

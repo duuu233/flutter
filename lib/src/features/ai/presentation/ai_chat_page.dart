@@ -18,6 +18,7 @@ import '../../../shared/widgets/app_widgets.dart';
 import '../../../shared/widgets/device_picker_sheet.dart';
 import '../../../shared/widgets/figma_common.dart';
 import '../../../shared/widgets/low_battery_tip.dart';
+import '../../../shared/widgets/new_ui.dart';
 import '../../../state.dart';
 import '../../cast/cast_photo_picker.dart';
 import '../../cast/presentation/cast_preview_page.dart';
@@ -303,7 +304,10 @@ String _orientationActiveIcon(String key) =>
 const List<int> _kToolFlex = <int>[114, 114, 140, 142];
 const double _kToolGap = 4;
 const double _kToolHeight = 29;
-const Color _kToolText = Color(0xFF6F6F6F);
+const Color _kToolText = Color(0xFF585E61);
+
+/// 工具胶囊与输入框的描边（新版 UI）。
+const Color _kToolBorder = Color(0xFFD6D6D6);
 
 /// 工具胶囊里文字的**基准/上限**字号（小程序 25rpx≈12.5；2026-08-28 收到 12）。
 ///
@@ -2705,12 +2709,12 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
     ];
     return SingleChildScrollView(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 42, 18, 15),
+        padding: const EdgeInsets.fromLTRB(18, 60, 18, 15),
         child: Column(
           children: [
             // 星宝形象（2026-12-11 换成产品给的 AI-LOGO，同小程序；原橙色星星 ai-welcome-star.png 已删）
-            const AiIcon('assets/images/ai-logo.png', size: 105),
-            const SizedBox(height: 7),
+            const AiIcon('assets/images/ai-logo.png', size: 79),
+            const SizedBox(height: 15),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -2719,30 +2723,32 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
                     l10n.aiWelcomeGreeting,
                     textAlign: TextAlign.center,
                     style: const TextStyle(
-                      color: Color(0xFF5A5A5A),
-                      fontSize: 17,
-                      fontWeight: FontWeight.w500,
+                      color: Color(0xFF585E61),
+                      fontSize: 16,
+                      fontWeight: FontWeight.w700,
+                      letterSpacing: 1.5,
                     ),
                   ),
                 ),
                 const SizedBox(width: 4.5),
-                const AiIcon('assets/images/ai-spark-orange.png', size: 15),
+                const AiIcon('assets/images/ai-spark-orange.png', size: 12),
               ],
             ),
-            const SizedBox(height: 5),
+            const SizedBox(height: 7),
             Text(
               l10n.aiWelcomeText,
               textAlign: TextAlign.center,
               style: const TextStyle(
-                color: Color(0xFF5F5F5F),
-                fontSize: 13.5,
+                color: Color(0xFF585E61),
+                fontSize: 12.5,
                 height: 1.5,
+                letterSpacing: 1,
               ),
             ),
-            const SizedBox(height: 16),
+            const SizedBox(height: 15),
             for (var i = 0; i < suggestions.length; i++)
               Padding(
-                padding: EdgeInsets.only(top: i == 0 ? 0 : 7.5),
+                padding: EdgeInsets.only(top: i == 0 ? 0 : 7),
                 child: _buildSuggestion(
                   suggestions[i],
                   i < icons.length ? icons[i] : icons.last,
@@ -2759,30 +2765,23 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
       behavior: HitTestBehavior.opaque,
       onTap: () => _useSuggestion(prompt),
       child: Container(
-        constraints: const BoxConstraints(minHeight: 28),
+        constraints: const BoxConstraints(minHeight: 29),
         padding: const EdgeInsets.symmetric(horizontal: 11, vertical: 5),
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.72),
+          color: Colors.white,
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: Colors.white.withValues(alpha: 0.88)),
-          boxShadow: const [
-            BoxShadow(
-              color: Color(0x12544633),
-              blurRadius: 13,
-              offset: Offset(0, 5),
-            ),
-          ],
+          boxShadow: kNuiShadow,
         ),
         child: Row(
           mainAxisSize: MainAxisSize.min,
           children: [
             AiIcon(icon, size: 14),
-            const SizedBox(width: 6),
+            const SizedBox(width: 5),
             Flexible(
               child: Text(
                 prompt,
                 style: const TextStyle(
-                  color: Color(0xFF656565),
+                  color: Color(0xFF585E61),
                   fontSize: 12.5,
                 ),
               ),
@@ -3478,35 +3477,28 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
         9,
       ),
       // 录音动效**盖住整个输入区**（含工具栏与卡片自己的内边距），对齐小程序 `.voice-cover`
-      //（`position: absolute; inset: 0` 挂在 `.input-area` 上 + 同款 42rpx 圆角）。
+      //（`position: absolute; inset: 0` 挂在 `.input-area` 上 + 同款 40rpx 圆角）。
       // 所以 Stack 包在**卡片外面**：包在里面只能盖住内容区，四周会露出一圈卡片底。
       child: Stack(
         children: [
           Container(
             padding: const EdgeInsets.fromLTRB(
               _kInputCardPadding,
-              9,
+              11,
               _kInputCardPadding,
               10,
             ),
             decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.84),
-              borderRadius: BorderRadius.circular(21),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.94)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color(0x295B482D),
-                  blurRadius: 22,
-                  offset: Offset(0, 10),
-                ),
-              ],
+              color: kNuiCardColor,
+              borderRadius: BorderRadius.circular(20),
+              boxShadow: kNuiShadow,
             ),
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
                 if (_pending.isNotEmpty) _buildPendingStrip(),
                 _buildQuickTools(),
-                const SizedBox(height: 8),
+                const SizedBox(height: 7),
                 _buildInputLine(),
               ],
             ),
@@ -3694,9 +3686,8 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
       child: Container(
         height: _kToolHeight,
         decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.42),
           borderRadius: BorderRadius.circular(999),
-          border: Border.all(color: const Color(0x2E7D7D7D)),
+          border: Border.all(color: _kToolBorder),
         ),
         padding: const EdgeInsets.symmetric(horizontal: _kToolPadding),
         child: Row(
@@ -3720,12 +3711,10 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
       child: Container(
         height: _kToolHeight,
         decoration: BoxDecoration(
-          color: active
-              ? const Color(0xFFFFF4ED)
-              : Colors.white.withValues(alpha: 0.42),
+          color: active ? const Color(0xFFFFF4ED) : null,
           borderRadius: BorderRadius.circular(999),
           border: Border.all(
-            color: active ? const Color(0xFFF5A77E) : const Color(0x2E7D7D7D),
+            color: active ? const Color(0xFFF5A77E) : _kToolBorder,
           ),
         ),
         padding: const EdgeInsets.symmetric(horizontal: _kToolPadding),
@@ -3772,19 +3761,10 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
           gradient: active
               ? null
               : const LinearGradient(
-                  colors: [Color(0xFFFF5F24), Color(0xFFFF884A)],
+                  colors: [Color(0xFFFD6126), Color(0xFFFD7F42)],
                 ),
           borderRadius: BorderRadius.circular(999),
           border: Border.all(color: active ? kAiOrange : Colors.transparent),
-          boxShadow: active
-              ? null
-              : const [
-                  BoxShadow(
-                    color: Color(0x38FF6827),
-                    blurRadius: 11,
-                    offset: Offset(0, 5),
-                  ),
-                ],
         ),
         padding: const EdgeInsets.symmetric(horizontal: _kToolPadding),
         child: Row(
@@ -3827,9 +3807,8 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
       // 右侧是 35 的圆钮，右边只留 3，四周才等距
       padding: const EdgeInsets.only(left: 12, right: 3),
       decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.34),
         borderRadius: BorderRadius.circular(999),
-        border: Border.all(color: const Color(0x246C6C6C)),
+        border: Border.all(color: _kToolBorder),
       ),
       child: Row(
         children: [
@@ -3907,7 +3886,7 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
                       onTap: _closeTools,
                       style: const TextStyle(
                         color: Color(0xFF3A3A3A),
-                        fontSize: 15,
+                        fontSize: 14,
                       ),
                       decoration: InputDecoration(
                         isDense: true,
@@ -3915,7 +3894,7 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
                         // 全局 `AppTheme.inputDecorationTheme` 给了
                         // `filled: true` + `fillColor: 白 0.72`（那是给表单页的圆角输入框用的）。
                         // 不关的话，TextField 会在输入行**中间自己画一块 72% 白**，
-                        // 而输入行本身只有 34% 白（对齐小程序 `.input-line`），
+                        // 而输入行本身没有底色（对齐小程序 `.input-line`），
                         // 于是左边 12px 和右边靠圆钮那一带明显偏灰、中间偏白 ——
                         // 而且边框是 InputBorder.none，那块填充是**直角矩形**，
                         // 扣在 999 圆角的胶囊里更扎眼。
@@ -3935,8 +3914,8 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
                                   ? l10n.aiInputHint
                                   : l10n.aiInputWithImagesHint),
                         hintStyle: const TextStyle(
-                          color: Color(0xFF9C9791),
-                          fontSize: 15,
+                          color: Color(0xFFC4C4C4),
+                          fontSize: 14,
                         ),
                       ),
                     ),
@@ -4805,7 +4784,7 @@ class _AiBubbleImageState extends State<_AiBubbleImage> {
 /// 录音动效层（小程序 `.voice-cover`）：盖住整个输入区的白面板 + 七根跳动的波形条 + 一句提示。
 ///
 /// 逐项对齐 `chat.wxss`：
-/// - 面板：`rgba(255,255,255,.98)` / 圆角 42rpx / 内边距 20-32rpx / 元素间距 13rpx；
+/// - 面板：`rgba(255,255,255,.98)` / 圆角 40rpx / 内边距 20-32rpx / 元素间距 13rpx；
 ///   取消态整块转 `#fdecec`。
 /// - 波形：7 根，宽 8rpx、圆角全圆、间距 9rpx，容器高 52rpx；
 ///   高度在 20↔50rpx 之间来回（0.9s / ease-in-out），**逐根延迟 0.12s** 形成波浪；
@@ -4834,7 +4813,7 @@ class _VoiceCover extends StatelessWidget {
         decoration: BoxDecoration(
           color: cancelling ? const Color(0xFFFDECEC) : const Color(0xFAFFFFFF),
           // 与输入卡同款圆角，盖上去边到边严丝合缝
-          borderRadius: BorderRadius.circular(21),
+          borderRadius: BorderRadius.circular(20),
         ),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,

@@ -13,6 +13,7 @@ import '../../../shared/widgets/app_widgets.dart';
 import '../../../shared/widgets/device_picker_sheet.dart';
 import '../../../shared/widgets/figma_common.dart';
 import '../../../shared/widgets/low_battery_tip.dart';
+import '../../../shared/widgets/new_ui.dart';
 import '../../../state.dart';
 import '../../cast/presentation/cast_preview_page.dart';
 import '../../cast/recast_download.dart';
@@ -440,7 +441,7 @@ class _OfficialGalleryDetailPageState extends State<OfficialGalleryDetailPage> {
     );
 
     return Scaffold(
-      backgroundColor: const Color(0xFFF8F5EF),
+      backgroundColor: kNuiPhotoBackdrop,
       body: Stack(
         children: [
           // 图片框垫在最底层、不跟着滚（= 小程序 `.detail-hero` z-index:0）：顶栏下沿 ~ 白卡上沿、宽满屏、

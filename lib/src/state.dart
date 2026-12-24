@@ -251,8 +251,12 @@ class DeviceItem {
   String sizeModel;
 
   /// 设备图（按机型区分，见 [DeviceThumb]）。
-  String get thumbAsset =>
-      DeviceThumb.ofRecord(broadcastId: broadcastId, shapeType: shapeType);
+  String get thumbAsset => DeviceThumb.ofRecord(
+    broadcastId: broadcastId,
+    shapeType: shapeType,
+    isWifi: isWifi,
+    sizeModel: sizeModel,
+  );
 
   /// 版本类型（设备列表 / 详情接口下发 `versionType`，2026-11-14）：1 = 蓝牙版，2 = wifi版；未下发为 0。
   int versionType;

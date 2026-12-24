@@ -104,24 +104,11 @@ void main() {
     ];
     // 故意保留的无引用素材。加进来必须写明理由与认领它的注释在哪，否则下一轮没人知道能不能删。
     const parked = <String>[
-      // 2026-08-28 需求 18：首页设备卡的卡面底图换成了小程序那套「毛玻璃 + 投影」
-      //（`home_widgets.dart` 的 `_CardGlass`，认领注释就在它和上方 `_kCardW` 那段），
-      // 这张 726×376 的烘焙卡面图随之无人引用。**先留着**：玻璃观感还没真机确认，
-      // 要退回旧卡面只需把 `_CardGlass` 换回 `Image.asset` 那几行。
-      // 真机确认后请删掉它（383 KB）并同步撤掉本条。
+      // 2026-12-24 同步新版 UI 后不再引用的两张旧图，先留着备回滚；产品确认不换回去就删掉并撤掉本条：
+      // · bg02.jpg（约 1 MB）：2026-08-21 ~ 2026-12-24 的全站背景，认领注释在 `figma_common.FigmaScreenBackground`；
+      // · home-bg03.png（383 KB）：2026-08-28 之前的首页设备卡卡面底图。
+      'assets/images/bg02.jpg',
       'assets/images/home-bg03.png',
-      // 2026-09-16 产品要求首页六宫格「去掉副标题和右侧箭头、把图标拉大」，这六张箭头徽标
-      // 随之无人引用（每张几 KB）。先留着备产品反悔：回滚只需把 `_HomeEntryCard` 的
-      // `arrowAsset` 入参和那段 `Transform.translate` + `Image.asset` 加回来
-      //（认领注释在 `home_widgets.dart` 的 `_HomeEntryCard` 类文档上）。
-      // 小程序侧同一轮、同样处理（`tests/unused-assets.test.js` 的 parked 白名单）。
-      'assets/images/home-icon11.png',
-      'assets/images/home-icon12.png',
-      'assets/images/home-icon13.png',
-      'assets/images/home-icon14.png',
-      // home-icon15（官方图库箭头徽标）2026-12-11 曾借给投屏结果页弹层的官方图库选项，2026-12-14 那里改用「拍照」的箭头，回到白名单。
-      'assets/images/home-icon15.png',
-      'assets/images/home-icon16.png',
     ];
 
     final unused = assetFiles.where((path) {

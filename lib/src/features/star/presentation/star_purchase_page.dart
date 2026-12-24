@@ -518,7 +518,6 @@ class _StarPurchasePageState extends State<StarPurchasePage>
 
     return FigmaScreen(
       title: l10n.starBuyTitle,
-      background: Image.asset('assets/images/bg02.jpg', fit: BoxFit.cover),
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [

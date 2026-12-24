@@ -7,6 +7,7 @@ import 'package:BoltStar/src/shared/widgets/app_widgets.dart';
 import 'package:BoltStar/src/shared/widgets/figma_common.dart';
 import '../../../routes/app_routes.dart';
 import '../../../shared/l10n/app_l10n.dart';
+import '../../../shared/widgets/new_ui.dart';
 import '../../../state.dart';
 import '../data/email_history.dart';
 import 'auth_widgets.dart';
@@ -275,7 +276,7 @@ class _RegisterPageState extends State<RegisterPage> {
       child: Scaffold(
         // 同登录页：键盘弹起时压缩视口并允许滚动，小屏上注册按钮不被键盘盖住。
         resizeToAvoidBottomInset: true,
-        backgroundColor: const Color(0xFFF7FAFF),
+        backgroundColor: kNuiPageColor,
         body: Stack(
           fit: StackFit.expand,
           children: [

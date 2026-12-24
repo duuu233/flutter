@@ -7,13 +7,15 @@ import 'package:BoltStar/src/state.dart';
 /// 设备图按机型区分 + 新机型不参与型号防串台（2026-10-22 同步小程序）。
 ///
 /// 与小程序 `tests/device-thumb.test.js` 同口径：EB-169（圆屏）→ circle、EC-370 → rectangle、
-/// 其余与认不出的 → 原图；已绑定记录看 broadcastId，搜索结果看广播名，用户起的名字不参与。
+/// 其余与认不出的 → 默认图 icon-device；已绑定记录看 broadcastId，搜索结果看广播名，用户起的名字不参与。
 DeviceItem _device({
   int width = 0,
   int height = 0,
   String broadcastId = '',
   int? shapeType,
   String name = '',
+  int versionType = 0,
+  String sizeModel = '',
 }) => DeviceItem(
   id: 'd1',
   name: name,
@@ -35,6 +37,8 @@ DeviceItem _device({
   screenHeight: height,
   broadcastId: broadcastId,
   shapeType: shapeType,
+  versionType: versionType,
+  sizeModel: sizeModel,
 );
 
 void main() {
@@ -84,6 +88,35 @@ void main() {
       reason: '已绑定设备的名字是用户起的，改名不能改变设备图',
     );
     expect(_device(broadcastId: 'EB-169').thumbAsset, DeviceThumb.roundAsset);
+  });
+
+  // 2026-12-24 同步小程序 `tests/device-thumb.test.js` ⑤：WiFi 版先于机型判断，按 sizeModel 分三档
+  test('WiFi 版按屏幕尺寸取大 / 中 / 小，没配或读不出用大图', () {
+    expect(DeviceThumb.ofWifi('13.3寸'), DeviceThumb.wifiLargeAsset);
+    expect(DeviceThumb.ofWifi('12寸'), DeviceThumb.wifiLargeAsset);
+    expect(DeviceThumb.ofWifi('10.1寸'), DeviceThumb.wifiMediumAsset);
+    expect(DeviceThumb.ofWifi('9寸'), DeviceThumb.wifiMediumAsset);
+    expect(DeviceThumb.ofWifi('7.09寸'), DeviceThumb.wifiSmallAsset);
+    expect(DeviceThumb.ofWifi(''), DeviceThumb.wifiLargeAsset);
+    expect(DeviceThumb.ofWifi('--寸'), DeviceThumb.wifiLargeAsset);
+    expect(
+      _device(
+        versionType: DeviceItem.versionTypeWifi,
+        broadcastId: 'EB-169',
+        sizeModel: '10.1寸',
+      ).thumbAsset,
+      DeviceThumb.wifiMediumAsset,
+      reason: 'WiFi 版不落到蓝牙机型判断',
+    );
+    expect(
+      _device(
+        versionType: DeviceItem.versionTypeBle,
+        broadcastId: 'EB-169',
+        sizeModel: '10.1寸',
+      ).thumbAsset,
+      DeviceThumb.roundAsset,
+      reason: '蓝牙版不看尺寸',
+    );
   });
 
   test('screenCode：旧机型尺寸给码，新尺寸给 0 不参与型号否决，未下发保持旧行为', () {

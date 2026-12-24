@@ -10,6 +10,7 @@ import '../../../device/frame_device_protocol.dart';
 import '../../../routes/app_routes.dart';
 import '../../../shared/permission_gate.dart';
 import '../../../shared/widgets/low_battery_tip.dart';
+import '../../../shared/widgets/new_ui.dart';
 import '../../../state.dart';
 import '../../cast/cast_photo_picker.dart';
 import '../../cast/presentation/cast_preview_page.dart';
@@ -195,6 +196,8 @@ class _DeviceDetailsPageState extends State<DeviceDetailsPage> with RouteAware {
   Widget build(BuildContext context) {
     return FigmaScreen(
       title: AppL10n.of(context).devDetailTitle,
+      nuiTitle: true,
+      bodyPadding: const EdgeInsets.symmetric(horizontal: 16),
       body: AnimatedBuilder(
         animation: state,
         builder: (context, _) => DeviceDetailsBody(
@@ -408,10 +411,10 @@ class DeviceDetailsBody extends StatelessWidget {
   final PhotoFrameState state;
   final String deviceId;
 
-  /// 摘要卡编辑图标点击（重命名）；为空则不可点（如清空/删除确认页复用正文时）。
+  /// 摘要卡编辑图标点击（重命名）；为空则不可点。
   final VoidCallback? onEditName;
 
-  /// 顶部操作栏「连接/断开」；[onConnectToggle] 或 [onCast] 任一非空才渲染操作栏。
+  /// 顶部操作栏「连接/断开」。
   final VoidCallback? onConnectToggle;
 
   /// 顶部操作栏「投屏」。
@@ -461,217 +464,84 @@ class DeviceDetailsBody extends StatelessWidget {
     final device = state.deviceById(deviceId);
     final connected = state.isDeviceActuallyConnected(device.id);
     final l10n = AppL10n.of(context);
-    // 2026-12-11 详情页改版（产品要求，同小程序 detail.wxml）：
-    //   ① 顶部设备卡下面接一行「设备连接状态 | 已连接 / 未连接」，与设备卡同一张卡片；
-    //   ② 「投屏」「连接 / 断开」拆成两颗独立按钮，不再连在一起；
-    //   ③ 下面依次三张带标题的卡片：显示与播放设置（轮播设置单独放这里）、设备信息（设备ID / 屏幕尺寸 / 照片存储）、
-    //      设备管理（版本升级 / 一键清空 / 解除绑定）；一键清空、解除绑定右侧的说明文案去掉；
-    //   ④ 最底部「删除设备」改成一颗正常大小、淡红底的按钮。
+    // 新版 UI（同小程序 detail.wxml）：设备卡（名称 + 连接状态 · 电量一行）→「投屏 | 连接 / 断开」一张卡
+    // → 显示与播放设置 / 设备信息 / 设备管理三张带橙条标题的卡 → 红字「删除设备」。
     return Column(
       crossAxisAlignment: CrossAxisAlignment.stretch,
       children: [
-        const SizedBox(height: 12),
-        FigmaGlassCard(
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              // 摘要：设备图标 + 名称 + 电量（已连接才有）。
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 13),
-                child: Row(
-                  children: [
-                    // 设备图与首页同口径（原来是 device-list-icon01，另一张小图）；
-                    // 2026-10-22 起按机型区分，见 DeviceThumb。
-                    // 该图四角 alpha=0 自带圆角，故去掉原先的橙色底色容器与圆角裁剪——
-                    // 首页没有底色，留着会在四角露出色晕，三处就不一致了。
-                    SizedBox(
-                      width: 46,
-                      height: 46,
-                      child: Image.asset(
-                        device.thumbAsset,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) => const Icon(
-                          Icons.photo_library_outlined,
-                          color: Color(0xFFEB5F1B),
-                          size: 28,
-                        ),
-                      ),
-                    ),
-                    const SizedBox(width: 17),
-                    Expanded(
-                      child: Column(
-                        mainAxisAlignment: MainAxisAlignment.center,
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Row(
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  device.name,
-                                  maxLines: 1,
-                                  overflow: TextOverflow.ellipsis,
-                                  style: const TextStyle(
-                                    color: Color(0xFF2A2D32),
-                                    fontSize: 15,
-                                    fontWeight: FontWeight.w700,
-                                    height: 1.2,
-                                  ),
-                                ),
-                              ),
-                              // 点击区 40×40（见 FigmaEditIconButton）：原来是 18×18 的裸
-                              // Image，用户反馈「很难点击到」。图标自带 11px 留白，
-                              // 原先的 SizedBox(width: 3) / SizedBox(height: 9) 一并去掉。
-                              FigmaEditIconButton(onTap: onEditName),
-                            ],
-                          ),
-                          // 电量只在已连接时展示（连接状态挪到下面「设备连接状态」一行）。
-                          if (connected)
-                            Row(
-                              children: [
-                                if (device.hasBatteryReading) ...[
-                                  Image.asset(
-                                    _batteryAsset(device.batteryLevel),
-                                    width: 24,
-                                    fit: BoxFit.contain,
-                                    errorBuilder: (context, error, stackTrace) =>
-                                        const Icon(
-                                          Icons.battery_4_bar_rounded,
-                                          size: 16,
-                                          color: Color(0xFF777E88),
-                                        ),
-                                  ),
-                                  const SizedBox(width: 5),
-                                ],
-                                Text(
-                                  device.batteryLabel,
-                                  style: const TextStyle(
-                                    color: Color(0xFF777E88),
-                                    fontSize: 12,
-                                    height: 1,
-                                  ),
-                                ),
-                              ],
-                            ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              const Padding(
-                padding: EdgeInsets.symmetric(horizontal: 20),
-                child: _ThinDivider(),
-              ),
-              // 「设备连接状态」：左标签、右状态，与上面的设备卡同一张卡片。
-              Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 20),
-                child: SizedBox(
-                  height: 48,
-                  child: Row(
-                    children: [
-                      Expanded(
-                        child: Text(
-                          l10n.devConnectionStatus,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: const TextStyle(
-                            color: Color(0xFF33373D),
-                            fontSize: 14,
-                            fontWeight: FontWeight.w600,
-                            height: 1.2,
-                          ),
-                        ),
-                      ),
-                      Image.asset(
-                        connected
-                            ? 'assets/images/bluetooth-icon.png'
-                            : 'assets/images/bluetooth-icon-not.png',
-                        width: 11,
-                        height: 14,
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const SizedBox(width: 11, height: 14),
-                      ),
-                      const SizedBox(width: 5),
-                      Text(
-                        connected ? l10n.devConnected : l10n.devDisconnected,
-                        style: TextStyle(
-                          color: connected
-                              ? const Color(0xFF287DFF)
-                              : const Color(0xFF9BA2AD),
-                          fontSize: 13,
-                          height: 1,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
-              ),
-            ],
+        const SizedBox(height: 20),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: _SummaryCard(
+            device: device,
+            connected: connected,
+            batteryAsset: device.hasBatteryReading
+                ? _batteryAsset(device.batteryLevel)
+                : null,
+            onEditName: onEditName,
           ),
         ),
-        // 投屏 / 连接·断开（仅详情页渲染；清空/删除确认页复用正文时无这些回调，不渲染）。
-        // 2026-12-11 起两颗独立按钮，各自一块玻璃底（原来是一条面板内两个按钮、中间竖分割线）；
-        // 投屏恒橙色 #eb5f1b，连接蓝 #2079fc / 断开橙 #eb5f1b。
-        if (onConnectToggle != null || onCast != null) ...[
-          const SizedBox(height: 12),
-          Row(
-            children: [
-              if (onCast != null)
+        const SizedBox(height: 18),
+        Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 6),
+          child: NuiCard(
+            height: 42,
+            radius: NuiCard.smallRadius,
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
                 Expanded(
-                  child: _ActionPill(
-                    child: _DeviceActionButton(
-                      iconAsset: 'assets/images/screen-casting-icon01.png',
-                      fallbackIcon: Icons.cast_rounded,
-                      iconSize: 20,
-                      label: l10n.devCast,
-                      color: const Color(0xFFEB5F1B),
-                      onTap: onCast,
-                    ),
+                  child: _DeviceActionButton(
+                    iconAsset: 'assets/images/screen-casting-icon01.png',
+                    fallbackIcon: Icons.cast_rounded,
+                    iconSize: 17,
+                    label: l10n.devCast,
+                    color: const Color(0xFFEB5F1B),
+                    onTap: onCast,
                   ),
                 ),
-              if (onCast != null && onConnectToggle != null)
-                const SizedBox(width: 12),
-              if (onConnectToggle != null)
-                Expanded(
-                  child: _ActionPill(
-                    child: _DeviceActionButton(
-                      iconAsset: connected
-                          ? 'assets/images/disconnect-icon01.png'
-                          : 'assets/images/bluetooth-connection.png',
-                      fallbackIcon: connected
-                          ? Icons.link_off_rounded
-                          : Icons.bluetooth_rounded,
-                      iconSize: 16,
-                      label: connected
-                          ? l10n.devDisconnectShort
-                          : l10n.devConnectShort,
-                      color: connected
-                          ? const Color(0xFFEB5F1B)
-                          : const Color(0xFF2079FC),
-                      onTap: onConnectToggle,
-                    ),
+                const Center(
+                  child: SizedBox(
+                    width: 0.5,
+                    height: 16,
+                    child: ColoredBox(color: Color(0xFFBCBCBC)),
                   ),
                 ),
-            ],
+                Expanded(
+                  child: _DeviceActionButton(
+                    iconAsset: connected
+                        ? 'assets/images/disconnect-icon01.png'
+                        : 'assets/images/bluetooth-connection.png',
+                    fallbackIcon: connected
+                        ? Icons.link_off_rounded
+                        : Icons.bluetooth_rounded,
+                    iconSize: 15,
+                    label: connected
+                        ? l10n.devDisconnectShort
+                        : l10n.devConnectShort,
+                    color: connected
+                        ? const Color(0xFFEB5F1B)
+                        : const Color(0xFF2079FC),
+                    onTap: onConnectToggle,
+                  ),
+                ),
+              ],
+            ),
           ),
-        ],
-        const SizedBox(height: 12),
-        // 显示与播放设置：轮播设置单独一张卡（原来混在设备信息里，不好找）。
+        ),
+        const SizedBox(height: 18),
         _SectionCard(
           title: l10n.devSectionDisplayPlayback,
           children: [
-            _DetailRow(
-              iconAsset: 'assets/images/device-detail-icon01.png',
-              fallbackIcon: Icons.tune_rounded,
-              label: l10n.devCarouselSetting,
+            _CarouselRow(
+              title: l10n.devCarouselSetting,
+              desc: l10n.devCarouselSettingDesc,
               value: _carouselLabel(context),
-              showChevron: true,
               onTap: onCarouselSettings,
             ),
           ],
         ),
-        const SizedBox(height: 12),
+        const SizedBox(height: 18),
         // 设备信息：只展示、不可点。
         _SectionCard(
           title: l10n.devSectionInfo,
@@ -687,11 +557,8 @@ class DeviceDetailsBody extends StatelessWidget {
                   ? device.serialNumber
                   : '--',
             ),
-            const _ThinDivider(),
-            // 屏幕尺寸，紧跟设备ID：2026-10-23 起直接展示后台产品配置的尺寸型号
-            // [DeviceItem.sizeModel]（如 3.6寸），不再按屏型或宽高推算；没配整行（连同分隔线）不展示。
-            // 图标不复用「设备ID」那张标签图：这一行讲的是屏幕，用专门画的相框+尺寸标注
-            //（对齐小程序 device-detail-screen-size.svg；Flutter 无 SVG 依赖，故用 CustomPaint）。
+            const _RowDivider(),
+            // 屏幕尺寸：后台产品配置的尺寸型号 [DeviceItem.sizeModel]（如 3.6寸），没配整行（连同分隔线）不展示。
             if (device.sizeModel.isNotEmpty) ...[
               _DetailRow(
                 iconAsset: '',
@@ -700,25 +567,21 @@ class DeviceDetailsBody extends StatelessWidget {
                 label: l10n.devScreenSize,
                 value: device.sizeModel,
               ),
-              const _ThinDivider(),
+              const _RowDivider(),
             ],
             _DetailRow(
               iconAsset: 'assets/images/device-detail-icon03.png',
               fallbackIcon: Icons.sd_storage_outlined,
               label: l10n.devMaxPhotoCount,
-              // 内存占用是连接才读得到的实时数据（0x01 的 IMG_MASK）：未连接（含断开设备后）一律 --，
-              // 避免未连接时显示后端不下发而回落的 0/容量，误导用户（对齐小程序断开后内存变 --）。
-              // 2026-08-02：值定为分数式 `已用/上限`（如 8/51，对齐小程序 detail.js memoryText），两端同一口径；
-              // 2026-12-11 行名改为「照片存储」。
-              // 2026-10-23：容量没读到（机型、屏型都认不出）也给 --，不再用常量 32 冒充上限。
+              // 分数式 `已用/上限`（如 8/51）。内存占用是连接才读得到的实时数据（0x01 的 IMG_MASK）：
+              // 未连接、或容量没读到（机型、屏型都认不出）一律 --，不用后端回落值或常量误导用户。
               value: connected && device.liveCapacity != null
                   ? '${device.imageCount}/${device.liveCapacity}'
                   : '--',
             ),
           ],
         ),
-        const SizedBox(height: 12),
-        // 设备管理：版本升级 / 一键清空 / 解除绑定。
+        const SizedBox(height: 18),
         _SectionCard(
           title: l10n.devSectionManage,
           children: [
@@ -726,36 +589,29 @@ class DeviceDetailsBody extends StatelessWidget {
               iconAsset: 'assets/images/device-detail-icon04.png',
               fallbackIcon: Icons.system_update_alt_rounded,
               label: l10n.devOtaUpgrade,
-              // 2026-08-20（两端同改）：右侧回到**设备当前在跑的版本号**（`0x03 GET_SW_VER`），
-              // 「有没有新版本」改由箭头旁的一颗红点表达——原来那两句结论文案
-              //（有版本可更新 / 已是最新版本）占着右侧，用户反而看不到自己在跑哪个版本、
-              // 报障时也说不出版本号。读不到（未连接 / 0x03 失败）时给 `--`，与本页设备ID、
-              // 照片存储同一套占位约定，绝不拿云端的 `newVersionNo` 冒充当前版本。
-              // 未连接时整行就是 `--` 且红点不亮：没有版本依据就不报警（见 [_hasFirmwareUpdate]）。
+              // 右侧是**设备当前在跑的版本号**（`0x03 GET_SW_VER`），读不到（未连接 / 0x03 失败）给 `--`，
+              // 绝不拿云端的 `newVersionNo` 冒充；「有没有新版本」由箭头旁的红点表达，
+              // 没有版本依据就不亮（见 [_hasFirmwareUpdate]）。
               value: _firmwareVersionText(device, connected),
               showDot: _hasFirmwareUpdate(device, connected),
               showChevron: true,
               onTap: onOtaUpgrade,
             ),
-            const _ThinDivider(),
+            const _RowDivider(),
             _DetailRow(
               iconAsset: 'assets/images/device-detail-icon05.png',
               fallbackIcon: Icons.cleaning_services_outlined,
               label: l10n.devClearAll,
-              labelColor: const Color(0xFFFF6A20),
-              labelWeight: FontWeight.w500,
               value: '',
               showChevron: true,
               onTap: onClearDevice,
             ),
-            const _ThinDivider(),
+            const _RowDivider(),
             // 解除绑定：只断账号关系，设备上的照片保留（与下面的「删除设备」不是一回事）。
             _DetailRow(
               iconAsset: 'assets/images/device-detail-icon06.png',
               fallbackIcon: Icons.link_off_rounded,
               label: l10n.devUnbindDevice,
-              labelColor: const Color(0xFFFF3045),
-              labelWeight: FontWeight.w500,
               value: '',
               showChevron: true,
               onTap: onUnbindDevice,
@@ -763,45 +619,139 @@ class DeviceDetailsBody extends StatelessWidget {
           ],
         ),
         // 「删除设备」是最重的破坏性操作（一键清空 + 断开连接 + 解除绑定，需已连接），放在页面最底部。
-        const SizedBox(height: 16),
-        _DeleteDeviceButton(
-          label: l10n.devDeleteDevice,
-          onTap: onDeleteDevice,
-        ),
+        const SizedBox(height: 20),
+        DeleteDeviceText(label: l10n.devDeleteDevice, onTap: onDeleteDevice),
+        const SizedBox(height: 24),
       ],
     );
   }
 }
 
-/// 「投屏」「连接 / 断开」各自一块玻璃底（2026-12-11 起两颗独立按钮，同小程序 `.device-action.glass-panel`）。
-class _ActionPill extends StatelessWidget {
-  const _ActionPill({required this.child});
+/// 顶部设备卡：设备图 + 名称（可改名）+「连接状态 · 电量」一行，电量只在已连接时展示。
+class _SummaryCard extends StatelessWidget {
+  const _SummaryCard({
+    required this.device,
+    required this.connected,
+    required this.batteryAsset,
+    this.onEditName,
+  });
 
-  final Widget child;
+  final DeviceItem device;
+  final bool connected;
+
+  /// 电池图标；电量读不到时为空，只显示文案 `--`。
+  final String? batteryAsset;
+  final VoidCallback? onEditName;
 
   @override
   Widget build(BuildContext context) {
-    return Container(
-      height: 44,
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(14),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.86)),
-        boxShadow: [
-          BoxShadow(
-            color: const Color(0xFF7991B2).withValues(alpha: 0.13),
-            blurRadius: 27,
-            offset: const Offset(0, 12),
+    final l10n = AppL10n.of(context);
+    final battery = batteryAsset;
+    return NuiCard(
+      radius: NuiCard.smallRadius,
+      padding: const EdgeInsets.fromLTRB(22, 8, 20, 12),
+      child: Row(
+        children: [
+          Image.asset(
+            device.thumbAsset,
+            width: 42,
+            height: 42,
+            fit: BoxFit.contain,
+            errorBuilder: (context, error, stackTrace) => const Icon(
+              Icons.photo_library_outlined,
+              color: Color(0xFFEB5F1B),
+              size: 28,
+            ),
+          ),
+          const SizedBox(width: 18),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Flexible(
+                      child: Text(
+                        device.name,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          color: Color(0xFF2D2D2D),
+                          fontSize: 15,
+                          fontWeight: FontWeight.w700,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                    // 点击区 40×40（见 FigmaEditIconButton），图标自带留白，不再另加间距
+                    FigmaEditIconButton(onTap: onEditName),
+                  ],
+                ),
+                Row(
+                  children: [
+                    Image.asset(
+                      connected
+                          ? 'assets/images/bluetooth-icon.png'
+                          : 'assets/images/bluetooth-icon-not.png',
+                      width: 11,
+                      height: 13,
+                      fit: BoxFit.contain,
+                      errorBuilder: (context, error, stackTrace) =>
+                          const SizedBox(width: 11, height: 13),
+                    ),
+                    const SizedBox(width: 4),
+                    Flexible(
+                      child: Text(
+                        connected ? l10n.devConnected : l10n.devDisconnected,
+                        maxLines: 1,
+                        overflow: TextOverflow.ellipsis,
+                        style: TextStyle(
+                          color: connected
+                              ? const Color(0xFF287DFF)
+                              : const Color(0xFF8E8F94),
+                          fontSize: 11,
+                          height: 1.2,
+                        ),
+                      ),
+                    ),
+                    if (connected) ...[
+                      const SizedBox(width: 16),
+                      if (battery != null) ...[
+                        Image.asset(
+                          battery,
+                          width: 15,
+                          height: 9,
+                          fit: BoxFit.contain,
+                          errorBuilder: (context, error, stackTrace) =>
+                              const Icon(
+                                Icons.battery_4_bar_rounded,
+                                size: 13,
+                                color: Color(0xFF777E88),
+                              ),
+                        ),
+                        const SizedBox(width: 4),
+                      ],
+                      Text(
+                        device.batteryLabel,
+                        style: const TextStyle(
+                          color: Color(0xFF777E88),
+                          fontSize: 11,
+                          height: 1.2,
+                        ),
+                      ),
+                    ],
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),
-      child: child,
     );
   }
 }
 
-/// 带标题的分组卡（2026-12-11，同小程序 `.detail-card` + `.detail-card__title`）：
-/// 显示与播放设置 / 设备信息 / 设备管理。
+/// 带橙条标题的分组卡（小程序 `.detail-card`）：显示与播放设置 / 设备信息 / 设备管理。
 class _SectionCard extends StatelessWidget {
   const _SectionCard({required this.title, required this.children});
 
@@ -810,20 +760,14 @@ class _SectionCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    return FigmaGlassCard(
-      padding: const EdgeInsets.fromLTRB(19, 15, 19, 0),
+    return NuiCard(
+      radius: NuiCard.smallRadius,
+      padding: const EdgeInsets.fromLTRB(13, 14, 13, 3),
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          Text(
-            title,
-            style: const TextStyle(
-              color: Color(0xFF2A2D32),
-              fontSize: 15,
-              fontWeight: FontWeight.w700,
-              height: 1.2,
-            ),
-          ),
+          NuiSectionTitle(title),
+          const SizedBox(height: 4),
           ...children,
         ],
       ),
@@ -831,38 +775,45 @@ class _SectionCard extends StatelessWidget {
   }
 }
 
-/// 页面最底部的「删除设备」按钮（对齐小程序 `.outline-delete-device`）。
-///
-/// 2026-08-01 曾按「不要引导用户去删除」做成无描边、无底色的一行红字；
-/// 2026-12-11 产品要求改成一颗正常大小的按钮：淡红底、红字，高度 44 与上面的「投屏」「断开」按钮一致。
-class _DeleteDeviceButton extends StatelessWidget {
-  const _DeleteDeviceButton({required this.label, this.onTap});
+/// 分组卡里的行间细线，左缘与行内图标对齐。
+class _RowDivider extends StatelessWidget {
+  const _RowDivider();
+
+  @override
+  Widget build(BuildContext context) => const Padding(
+    padding: EdgeInsets.only(left: 11, right: 2),
+    child: NuiDivider(),
+  );
+}
+
+/// 页面最底部的「删除设备」：红色粗体文字、不带底色（小程序 `.outline-delete-device`），蓝牙 / WiFi 详情共用。
+class DeleteDeviceText extends StatelessWidget {
+  const DeleteDeviceText({super.key, required this.label, this.onTap});
 
   final String label;
   final VoidCallback? onTap;
 
   @override
   Widget build(BuildContext context) {
-    const danger = Color(0xFFFF3045);
-    return GestureDetector(
-      behavior: HitTestBehavior.opaque,
-      onTap: onTap,
-      child: Container(
-        height: 44,
-        alignment: Alignment.center,
-        decoration: BoxDecoration(
-          color: danger.withValues(alpha: 0.08),
-          borderRadius: BorderRadius.circular(14),
-        ),
-        child: Text(
-          label,
-          maxLines: 1,
-          overflow: TextOverflow.ellipsis,
-          style: const TextStyle(
-            color: danger,
-            fontSize: 14,
-            fontWeight: FontWeight.w500,
-            height: 1.2,
+    return Semantics(
+      button: true,
+      child: GestureDetector(
+        behavior: HitTestBehavior.opaque,
+        onTap: onTap,
+        child: SizedBox(
+          height: 44,
+          child: Center(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: const TextStyle(
+                color: Color(0xFFFF3045),
+                fontSize: 14,
+                fontWeight: FontWeight.w700,
+                height: 1.2,
+              ),
+            ),
           ),
         ),
       ),
@@ -870,7 +821,91 @@ class _DeleteDeviceButton extends StatelessWidget {
   }
 }
 
-/// 详情/操作列表的单行：左侧图标 + 标题，右侧取值（+ 可选箭头）。
+/// 轮播设置行：橙色标题 + 一行说明，右侧当前状态与箭头。
+class _CarouselRow extends StatelessWidget {
+  const _CarouselRow({
+    required this.title,
+    required this.desc,
+    required this.value,
+    this.onTap,
+  });
+
+  final String title;
+  final String desc;
+  final String value;
+  final VoidCallback? onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return GestureDetector(
+      behavior: HitTestBehavior.opaque,
+      onTap: onTap,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 49),
+        padding: const EdgeInsets.only(left: 11, right: 4),
+        child: Row(
+          children: [
+            Image.asset(
+              'assets/images/device-detail-icon01.png',
+              width: 22,
+              height: 14,
+              fit: BoxFit.contain,
+              errorBuilder: (context, error, stackTrace) => const Icon(
+                Icons.tune_rounded,
+                size: 18,
+                color: Color(0xFFFF4C00),
+              ),
+            ),
+            const SizedBox(width: 12),
+            Expanded(
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Text(
+                    title,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xFFFF4C00),
+                      fontSize: 13,
+                      fontWeight: FontWeight.w700,
+                      height: 1.2,
+                    ),
+                  ),
+                  const SizedBox(height: 4),
+                  Text(
+                    desc,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: const TextStyle(
+                      color: Color(0xDE4E4E4E),
+                      fontSize: 10.5,
+                      height: 1.2,
+                    ),
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(width: 11),
+            Text(
+              value,
+              style: const TextStyle(
+                color: Color(0xFF8B8A90),
+                fontSize: 12,
+                height: 1.2,
+              ),
+            ),
+            const SizedBox(width: 8),
+            const NuiChevron(),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 详情/操作列表的单行：左侧图标 + 标题，右侧取值（+ 可选红点、箭头）。
 class _DetailRow extends StatelessWidget {
   const _DetailRow({
     required this.iconAsset,
@@ -878,12 +913,12 @@ class _DetailRow extends StatelessWidget {
     required this.label,
     required this.value,
     this.iconWidget,
-    this.labelColor = const Color(0xFF33373D),
-    this.labelWeight = FontWeight.w600,
     this.showDot = false,
     this.showChevron = false,
     this.onTap,
   });
+
+  static const Color _labelColor = Color(0xD43C3C3C);
 
   final String iconAsset;
 
@@ -892,8 +927,6 @@ class _DetailRow extends StatelessWidget {
   final IconData fallbackIcon;
   final String label;
   final String value;
-  final Color labelColor;
-  final FontWeight labelWeight;
 
   /// 取值与箭头之间的红点（目前只有「版本升级」行用：检测到新版本时亮）。
   /// 纯提示、不承载点击——整行本来就可点。
@@ -906,60 +939,59 @@ class _DetailRow extends StatelessWidget {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
-      child: SizedBox(
-        height: 60,
+      child: Container(
+        constraints: const BoxConstraints(minHeight: 37),
+        padding: const EdgeInsets.only(left: 11, right: 4),
         child: Row(
           children: [
             SizedBox(
-              width: 20,
-              height: 20,
+              width: 18,
+              height: 18,
               child:
                   iconWidget ??
                   Image.asset(
                     iconAsset,
-                    width: 20,
-                    height: 20,
                     fit: BoxFit.contain,
                     errorBuilder: (context, error, stackTrace) =>
-                        Icon(fallbackIcon, size: 20, color: labelColor),
+                        Icon(fallbackIcon, size: 18, color: _labelColor),
                   ),
             ),
-            const SizedBox(width: 15),
-            // 左侧标题按内容宽度（短标签），纯 Text 不占弹性——把中间空间全部让给右侧
-            // 取值。原来 label 用 Expanded 会强占一大块，value 再硬限 maxWidth:193，
-            // 中间空着也不给 value，长内容一直 `...`（用户反馈问题，2026-07-17）。
+            const SizedBox(width: 17),
+            // 左侧标题按内容宽度（短标签），中间空间全部让给右侧取值，真放不下才省略。
             Text(
               label,
               maxLines: 1,
               softWrap: false,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(
-                color: labelColor,
-                fontSize: 14,
-                fontWeight: labelWeight,
+              style: const TextStyle(
+                color: _labelColor,
+                fontSize: 11.5,
+                fontWeight: FontWeight.w700,
                 height: 1.2,
               ),
             ),
             const SizedBox(width: 11),
-            // 右侧取值右对齐、占据 label 之外的全部剩余空间：中间够宽就多显示，
-            // 真超出剩余宽度才 `...`（不再硬限 193）。
             Expanded(
               child: Text(
                 value,
                 maxLines: 1,
                 overflow: TextOverflow.ellipsis,
                 textAlign: TextAlign.right,
-                style: const TextStyle(
-                  color: Color(0xFF777E88),
-                  fontSize: 14,
-                  height: 1.2,
-                ),
+                // 只展示的行字大一点、颜色深一点（小程序 `.row-value` 与 `.row-right`）
+                style: showChevron
+                    ? const TextStyle(
+                        color: Color(0xFF8B8A90),
+                        fontSize: 12,
+                        height: 1.2,
+                      )
+                    : const TextStyle(
+                        color: Color(0xD44E4E4E),
+                        fontSize: 13.5,
+                        height: 1.2,
+                      ),
               ),
             ),
-            // 新版本红点（2026-08-20，对齐小程序 `.firmware-dot`）：14rpx 圆点 ≈ 7dp、#FF3B30。
-            // 小程序那边 `.row-right` 的 gap 是 16rpx(8dp)，对「贴着箭头」来说太散，用
-            // `margin-right:-8rpx` 往箭头收一半——Flutter 没有负 margin，等价写法是把红点与
-            // 箭头之间的间距直接给成 4，取值与红点之间仍是 8。
+            // 新版本红点（对齐小程序 `.firmware-dot`）：贴着箭头
             if (showDot) ...[
               const SizedBox(width: 8),
               Container(
@@ -973,11 +1005,7 @@ class _DetailRow extends StatelessWidget {
             ],
             if (showChevron) ...[
               SizedBox(width: showDot ? 4 : 8),
-              const Icon(
-                Icons.chevron_right_rounded,
-                color: Color(0xFF777E88),
-                size: 18,
-              ),
+              const NuiChevron(),
             ],
           ],
         ),
@@ -990,7 +1018,7 @@ class _DetailRow extends StatelessWidget {
 ///
 /// 1:1 复刻**小程序仓库**里的 `photo-album/assets/images/device-detail-screen-size.svg`
 ///（48×48 视图盒）。Flutter 侧没有 SVG 依赖，也不值得为一枚图标引入 flutter_svg，
-/// 故按同一组坐标绘制（同 `_FrameLogoPainter` 的做法），按 20/48 缩放到行内 20×20。
+/// 故按同一组坐标绘制（同 `_FrameLogoPainter` 的做法），按 18/48 缩放到行内 18×18。
 /// ⚠️ 本仓一度也拷了一份同名 SVG，因为**从来没有代码引用**（用的就是本类），
 /// 2026-08-27 随其它孤儿素材一并删除——要对坐标请回小程序那份看。
 class _ScreenSizeGlyph extends StatelessWidget {
@@ -999,8 +1027,8 @@ class _ScreenSizeGlyph extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     return const SizedBox(
-      width: 20,
-      height: 20,
+      width: 18,
+      height: 18,
       child: CustomPaint(painter: _ScreenSizePainter()),
     );
   }
@@ -1057,21 +1085,8 @@ class _ScreenSizePainter extends CustomPainter {
   bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
 }
 
-/// 细分割线（小程序 `.thin-divider`，rgba(42,43,43,0.08)）。
-class _ThinDivider extends StatelessWidget {
-  const _ThinDivider();
-
-  @override
-  Widget build(BuildContext context) {
-    return Container(
-      height: 1,
-      color: const Color(0xFF2A2B2B).withValues(alpha: 0.08),
-    );
-  }
-}
-
 /// 详情页顶部操作条内的图文按钮（小程序 `.device-action`）：图标 + 文案居中，
-/// 文字 28rpx=14 / w500，颜色随按钮语义（投屏橙 / 连接蓝 / 断开橙）。
+/// 文字 27rpx=13.5 / 粗体，颜色随按钮语义（投屏橙 / 连接蓝 / 断开橙）。
 class _DeviceActionButton extends StatelessWidget {
   const _DeviceActionButton({
     required this.iconAsset,
@@ -1106,13 +1121,17 @@ class _DeviceActionButton extends StatelessWidget {
                 Icon(fallbackIcon, size: 16, color: color),
           ),
           const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              height: 1,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                height: 1.1,
+              ),
             ),
           ),
         ],

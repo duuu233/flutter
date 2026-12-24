@@ -6,7 +6,7 @@ import '../../mine/presentation/mine_page.dart';
 
 /// 应用主框架壳层：在「首页 / 我的」两个 tab 之间切换（对齐小程序 app.json 的两个 tabBar）。
 ///
-/// 首页与我的各自渲染自定义底部 tab 栏（`_HomeTabBar` / `_MineTabBar`，样式与小程序一致），
+/// 首页与我的各自摆放共用的底部 tab 栏（`NuiTabBar`，样式与小程序一致），
 /// 通过 [onIndexChanged] 回调切换当前 tab；壳层本身不再额外绘制一层 NavigationBar。
 class AppShell extends StatelessWidget {
   const AppShell({

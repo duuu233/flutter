@@ -1,96 +1,19 @@
 import 'package:flutter/material.dart';
 
+import '../../../shared/widgets/new_ui.dart';
+
 /// 登录 / 注册共用的视觉组件（从登录页抽出）。
 ///
 /// 注册页按产品要求与登录页共享同一套风格：同一张全屏背景、同一款胶囊输入框、
 /// 同一款渐变主按钮与协议确认行。**改这里 = 登录注册一起变**，两页不再各自手搓。
 /// 修改密码 / 忘记密码等二级页仍走 `figma_common.dart` 的表单卡风格，与此无关。
 
-/// 登录/注册页全屏背景：`bg02.jpg` 铺满，加载失败回退到手绘渐变。
+/// 登录/注册页全屏背景：全站统一的新版浅色底加飘带（见 [NuiPageBackground]）。
 class AuthBackground extends StatelessWidget {
   const AuthBackground({super.key});
 
   @override
-  Widget build(BuildContext context) {
-    return ColoredBox(
-      color: const Color(0xFFF7FAFF),
-      child: Image.asset(
-        'assets/images/bg02.jpg',
-        fit: BoxFit.cover,
-        errorBuilder: (context, error, stackTrace) =>
-            const _AuthBackgroundFallback(),
-      ),
-    );
-  }
-}
-
-class _AuthBackgroundFallback extends StatelessWidget {
-  const _AuthBackgroundFallback();
-
-  @override
-  Widget build(BuildContext context) {
-    return CustomPaint(painter: _AuthBackgroundPainter());
-  }
-}
-
-class _AuthBackgroundPainter extends CustomPainter {
-  @override
-  void paint(Canvas canvas, Size size) {
-    final rect = Offset.zero & size;
-    canvas.drawRect(
-      rect,
-      Paint()
-        ..shader = const LinearGradient(
-          begin: Alignment.topLeft,
-          end: Alignment.bottomRight,
-          colors: [Color(0xFFEAF4FF), Color(0xFFF9FBFF), Color(0xFFFFF7F1)],
-          stops: [0, 0.56, 1],
-        ).createShader(rect),
-    );
-
-    final haze = Paint()
-      ..color = Colors.white.withValues(alpha: 0.42)
-      ..maskFilter = const MaskFilter.blur(BlurStyle.normal, 18);
-    canvas.drawCircle(const Offset(120, 20), 118, haze);
-    canvas.drawCircle(const Offset(55, 270), 170, haze);
-
-    canvas.drawCircle(
-      const Offset(372, 180),
-      125,
-      Paint()
-        ..shader =
-            RadialGradient(
-              colors: [
-                const Color(0xFFFFC9A7).withValues(alpha: 0.68),
-                const Color(0x00FFC9A7),
-              ],
-            ).createShader(
-              Rect.fromCircle(center: const Offset(372, 180), radius: 125),
-            ),
-    );
-
-    final curvePaint = Paint()
-      ..color = Colors.white.withValues(alpha: 0.62)
-      ..style = PaintingStyle.stroke
-      ..strokeWidth = 1.2;
-    canvas.drawArc(
-      const Rect.fromLTWH(-82, -205, 335, 335),
-      0.08,
-      2.12,
-      false,
-      curvePaint,
-    );
-    canvas.drawArc(
-      const Rect.fromLTWH(-130, 112, 418, 220),
-      3.66,
-      1.72,
-      false,
-      curvePaint,
-    );
-  }
-
-  @override
-  bool shouldRepaint(covariant CustomPainter oldDelegate) => false;
+  Widget build(BuildContext context) => const NuiPageBackground();
 }
 
 /// BoltStar 文字商标图（logo.png），加载失败回退到渐变斜体文字。

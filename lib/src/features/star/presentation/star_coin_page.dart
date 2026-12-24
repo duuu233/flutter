@@ -174,7 +174,6 @@ class _StarCoinPageState extends State<StarCoinPage> {
     final l10n = AppL10n.of(context);
     return FigmaScreen(
       title: l10n.starCoinTitle,
-      background: Image.asset('assets/images/bg02.jpg', fit: BoxFit.cover),
       // 下拉刷新余额/套餐/规则。整页 loading、加载失败两态也照样能下拉——
       // 失败态那颗「重试」按钮之外多一条手势入口，不吃亏。
       onRefresh: _refresh,

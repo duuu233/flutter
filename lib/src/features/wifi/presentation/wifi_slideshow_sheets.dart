@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 
 import '../../../shared/l10n/app_l10n.dart';
 import '../../../shared/widgets/app_toast.dart';
+import '../../../shared/widgets/new_ui.dart';
 import '../wifi_l10n.dart';
 import '../wifi_strategy.dart';
 import '../wifi_time_zone.dart';
@@ -416,7 +417,7 @@ class _PhotoSheetState extends State<_PhotoSheet> {
         opacity: full && !selected ? 0.4 : 1,
         child: Container(
           decoration: BoxDecoration(
-            color: const Color(0xFFF3F4F6),
+            color: kNuiPhotoBackdrop,
             borderRadius: BorderRadius.circular(8),
             border: Border.all(color: selected ? _accent : Colors.transparent, width: 2),
           ),

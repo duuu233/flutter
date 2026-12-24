@@ -11,6 +11,7 @@ import '../../../shared/l10n/app_l10n.dart';
 import '../../../shared/widgets/app_toast.dart';
 import '../../../shared/widgets/app_widgets.dart' show PageLoading;
 import '../../../shared/widgets/figma_common.dart';
+import '../../../shared/widgets/new_ui.dart';
 import '../../../state.dart';
 import '../wifi_cast_entry.dart';
 import '../wifi_l10n.dart';
@@ -27,6 +28,7 @@ import 'wifi_share_page.dart';
 import 'wifi_tf_page.dart';
 import '../../../shared/tap_guard.dart';
 import '../../devices/firmware_gate.dart';
+import '../../devices/presentation/device_details_page.dart' show DeleteDeviceText;
 
 /// WiFi 版设备详情，同步小程序 `subpackages/device/wifi-detail`（2026-10-27 建页；2026-10-29 按产品要求改版，布局与蓝牙版详情对齐）。
 ///
@@ -266,8 +268,6 @@ class _WifiDeviceDetailPageState extends State<WifiDeviceDetailPage> {
       Widget? trailing,
       String value = '',
       bool chevron = true,
-      Color labelColor = const Color(0xFF33373D),
-      FontWeight labelWeight = FontWeight.w600,
     }) {
       return GestureDetector(
         behavior: HitTestBehavior.opaque,
@@ -276,7 +276,10 @@ class _WifiDeviceDetailPageState extends State<WifiDeviceDetailPage> {
           height: 50,
           child: Row(
             children: [
-              Text(label, style: TextStyle(color: labelColor, fontSize: 14, fontWeight: labelWeight)),
+              Text(
+                label,
+                style: const TextStyle(color: _kWifiRowLabelColor, fontSize: 13, fontWeight: FontWeight.w700),
+              ),
               const SizedBox(width: 12),
               Expanded(
                 child: Text(
@@ -290,7 +293,7 @@ class _WifiDeviceDetailPageState extends State<WifiDeviceDetailPage> {
               if (trailing != null) ...[const SizedBox(width: 8), trailing],
               if (chevron) ...[
                 const SizedBox(width: 6),
-                const Icon(Icons.chevron_right_rounded, size: 20, color: Color(0xFF777E88)),
+                const NuiChevron(),
               ],
             ],
           ),
@@ -298,9 +301,9 @@ class _WifiDeviceDetailPageState extends State<WifiDeviceDetailPage> {
       );
     }
 
-    const divider = Divider(height: 1, thickness: 0.5, color: Color(0x0F2A2B2B));
-    return FigmaGlassCard(
-      borderRadius: 18,
+    const divider = NuiDivider();
+    return NuiCard(
+      radius: NuiCard.smallRadius,
       padding: const EdgeInsets.symmetric(horizontal: 18),
       child: Column(
         children: [
@@ -369,19 +372,19 @@ class _WifiDeviceDetailPageState extends State<WifiDeviceDetailPage> {
     );
   }
 
-  /// 一键清空 + 解除绑定（2026-11-09，同小程序）：布局样式同蓝牙版详情的操作卡片（图标 + 橙 / 红字，中间细分隔线）。
+  /// 一键清空 + 解除绑定（2026-11-09，同小程序）：图标 + 深灰粗体字，中间细分隔线（新版 UI 起不再分橙 / 红字）。
   /// 2026-11-14 产品要求：两行随页面一起显示，不等所有者查询（[_loadOwner] 约 1 秒）回来再冒出来；
   /// 一键清空仅所有者能用（会删掉这台设备全部云端照片），身份没查到或是接收者时点了无反应。
   Widget _buildActions(AppL10n l10n) {
-    return FigmaGlassCard(
-      padding: const EdgeInsets.symmetric(horizontal: 19),
+    return NuiCard(
+      radius: NuiCard.smallRadius,
+      padding: const EdgeInsets.symmetric(horizontal: 18),
       child: Column(
         children: [
           _WifiActionRow(
             iconAsset: 'assets/images/device-detail-icon05.png',
             fallbackIcon: Icons.cleaning_services_outlined,
             label: l10n.devClearAll,
-            labelColor: const Color(0xFFFF6A20),
             // 右侧说明文案 2026-12-11 去掉（同小程序 / 蓝牙版详情），只留箭头
             value: '',
             onTap: () {
@@ -401,13 +404,12 @@ class _WifiDeviceDetailPageState extends State<WifiDeviceDetailPage> {
               ));
             },
           ),
-          Container(height: 1, color: const Color(0xFF2A2B2B).withValues(alpha: 0.08)),
+          const NuiDivider(),
           // 解除绑定：只删设备记录，照片保留
           _WifiActionRow(
             iconAsset: 'assets/images/device-detail-icon06.png',
             fallbackIcon: Icons.link_off_rounded,
             label: l10n.devUnbindDevice,
-            labelColor: const Color(0xFFFF3045),
             value: '',
             onTap: () => startWifiUnbindFlow(context, widget.state, _device),
           ),
@@ -435,24 +437,26 @@ class _WifiDeviceDetailPageState extends State<WifiDeviceDetailPage> {
         if (_initialLoading) {
           return FigmaScreen(
             title: l10n.wifiDetailTitle,
+            nuiTitle: true,
             body: const Padding(padding: EdgeInsets.only(top: 120), child: PageLoading()),
           );
         }
         return FigmaScreen(
           title: l10n.wifiDetailTitle,
+          nuiTitle: true,
           body: Column(
             crossAxisAlignment: CrossAxisAlignment.stretch,
             children: [
               const SizedBox(height: 16),
-              FigmaGlassCard(
-                borderRadius: 18,
-                padding: const EdgeInsets.all(18),
+              NuiCard(
+                radius: NuiCard.smallRadius,
+                padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 14),
                 child: Row(
                   children: [
                     Image.asset(
                       device.thumbAsset,
-                      width: 64,
-                      height: 64,
+                      width: 52,
+                      height: 52,
                       fit: BoxFit.contain,
                       errorBuilder: (context, error, stackTrace) =>
                           const Icon(Icons.photo_library_outlined, color: Color(0xFFEB5F1B), size: 34),
@@ -470,8 +474,8 @@ class _WifiDeviceDetailPageState extends State<WifiDeviceDetailPage> {
                                   maxLines: 1,
                                   overflow: TextOverflow.ellipsis,
                                   style: const TextStyle(
-                                    color: Color(0xFF2A2D32),
-                                    fontSize: 18,
+                                    color: Color(0xFF2D2D2D),
+                                    fontSize: 15,
                                     fontWeight: FontWeight.w700,
                                   ),
                                 ),
@@ -516,47 +520,34 @@ class _WifiDeviceDetailPageState extends State<WifiDeviceDetailPage> {
                 ),
               ),
               // 投屏 / 轮播设置放在设备卡与功能栏之间（与蓝牙版位置一致）
-              const SizedBox(height: 14),
-              WifiActionBar(
-                castLabel: l10n.devCast,
-                slideshowLabel: l10n.wifiSlideshowSettings,
-                // 防重复点击（2026-11-04 同小程序 tapGuard，key projection）
-                onCast: () => TapGuard.run(this, 'projection', () => startWifiCast(context, widget.state, device)),
-                // 轮播中标记只在 running 且设备在线时显示（2026-11-05，同小程序）
-                slideshowOn: WifiSlideshowStore.instance.of(device.id) && status.status == WifiOnlineStatus.online,
-                // 从轮播设置页保存 / 暂停回来重查轮播中标记
-                onSlideshow: () => openWifiSlideshow(context, widget.state, device).then((_) {
-                  if (mounted) {
-                    WifiSlideshowStore.instance.refresh(_device);
-                  }
-                }),
+              const SizedBox(height: 18),
+              NuiCard(
+                radius: NuiCard.smallRadius,
+                child: WifiActionBar(
+                  castLabel: l10n.devCast,
+                  slideshowLabel: l10n.wifiSlideshowSettings,
+                  // 防重复点击（2026-11-04 同小程序 tapGuard，key projection）
+                  onCast: () => TapGuard.run(this, 'projection', () => startWifiCast(context, widget.state, device)),
+                  // 轮播中标记只在 running 且设备在线时显示（2026-11-05，同小程序）
+                  slideshowOn: WifiSlideshowStore.instance.of(device.id) && status.status == WifiOnlineStatus.online,
+                  // 从轮播设置页保存 / 暂停回来重查轮播中标记
+                  onSlideshow: () => openWifiSlideshow(context, widget.state, device).then((_) {
+                    if (mounted) {
+                      WifiSlideshowStore.instance.refresh(_device);
+                    }
+                  }),
+                ),
               ),
-              const SizedBox(height: 14),
+              const SizedBox(height: 18),
               _buildEntries(l10n, status),
-              const SizedBox(height: 12),
+              const SizedBox(height: 18),
               _buildActions(l10n),
-              // 删除设备（仅所有者）：页底独立入口，样式同蓝牙版 _OutlineDeleteDeviceButton
+              // 删除设备（仅所有者）：页底独立入口，与蓝牙版同一个控件
               if (_isOwner) ...[
-                const SizedBox(height: 32),
-                GestureDetector(
-                  behavior: HitTestBehavior.opaque,
+                const SizedBox(height: 20),
+                DeleteDeviceText(
+                  label: l10n.devDeleteDevice,
                   onTap: () => startWifiDeleteFlow(context, widget.state, device),
-                  child: SizedBox(
-                    height: 56,
-                    child: Center(
-                      child: Text(
-                        l10n.devDeleteDevice,
-                        maxLines: 1,
-                        overflow: TextOverflow.ellipsis,
-                        style: const TextStyle(
-                          color: Color(0xFFFF3045),
-                          fontSize: 14,
-                          fontWeight: FontWeight.w500,
-                          height: 1.2,
-                        ),
-                      ),
-                    ),
-                  ),
                 ),
               ],
               const SizedBox(height: 24),
@@ -571,7 +562,11 @@ class _WifiDeviceDetailPageState extends State<WifiDeviceDetailPage> {
 /// 电量 → `BatteryLevel/battery-{档}.png`（按 10 取最近档，同我的设备卡片）。
 String _batteryAsset(int battery) => 'assets/images/BatteryLevel/battery-${((math.min(100, math.max(0, battery)) + 5) ~/ 10) * 10}.png';
 
+/// 功能栏、操作行的标签颜色（小程序 rgba(60,60,60,.83)）。
+const Color _kWifiRowLabelColor = Color(0xD43C3C3C);
+
 /// WiFi 版设备的操作栏「投屏 | 轮播设置」（我的设备卡片与 WiFi 设备详情共用，同蓝牙版卡片的操作栏样式）。
+/// 只有两格按钮与中间竖线，底色由外面的 [NuiCard] 给。
 /// V1.4 更新说明 1.5：原「刷新状态」改为「轮播设置」；状态随进页与 WS device.status 自动重查。
 class WifiActionBar extends StatelessWidget {
   const WifiActionBar({
@@ -615,7 +610,7 @@ class WifiActionBar extends StatelessWidget {
                   label,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
-                  style: TextStyle(color: color, fontSize: 14, fontWeight: FontWeight.w500, height: 1),
+                  style: TextStyle(color: color, fontSize: 13.5, fontWeight: FontWeight.w700, height: 1),
                 ),
               ),
               if (trailing != null) ...[const SizedBox(width: 4), trailing],
@@ -625,16 +620,8 @@ class WifiActionBar extends StatelessWidget {
       );
     }
 
-    return Container(
+    return SizedBox(
       height: 42,
-      decoration: BoxDecoration(
-        color: Colors.white.withValues(alpha: 0.4),
-        borderRadius: BorderRadius.circular(20),
-        border: Border.all(color: Colors.white.withValues(alpha: 0.31)),
-        boxShadow: const [
-          BoxShadow(color: Color.fromRGBO(44, 63, 97, 0.03), offset: Offset(0, 4), blurRadius: 12.1),
-        ],
-      ),
       child: Row(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
@@ -651,7 +638,7 @@ class WifiActionBar extends StatelessWidget {
             onTap: onCast,
           ),
           const Center(
-            child: SizedBox(width: 1, height: 19, child: ColoredBox(color: Color(0xFFDADDDF))),
+            child: SizedBox(width: 0.5, height: 17, child: ColoredBox(color: Color(0xFFBCBCBC))),
           ),
           action(
             icon: Stack(
@@ -691,13 +678,12 @@ class WifiActionBar extends StatelessWidget {
   }
 }
 
-/// 详情页操作卡片的一行（同蓝牙版详情 _DetailRow 的样式：20 图标 + 14 / w500 标签 + 右对齐说明 + 箭头）。
+/// 详情页操作卡片的一行（20 图标 + 粗体标签 + 右对齐说明 + 箭头），行高与上面功能栏一致。
 class _WifiActionRow extends StatelessWidget {
   const _WifiActionRow({
     required this.iconAsset,
     required this.fallbackIcon,
     required this.label,
-    required this.labelColor,
     required this.value,
     required this.onTap,
   });
@@ -705,7 +691,6 @@ class _WifiActionRow extends StatelessWidget {
   final String iconAsset;
   final IconData fallbackIcon;
   final String label;
-  final Color labelColor;
   final String value;
   final VoidCallback onTap;
 
@@ -715,7 +700,7 @@ class _WifiActionRow extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: SizedBox(
-        height: 60,
+        height: 50,
         child: Row(
           children: [
             Image.asset(
@@ -723,7 +708,7 @@ class _WifiActionRow extends StatelessWidget {
               width: 20,
               height: 20,
               fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) => Icon(fallbackIcon, size: 20, color: labelColor),
+              errorBuilder: (context, error, stackTrace) => Icon(fallbackIcon, size: 20, color: _kWifiRowLabelColor),
             ),
             const SizedBox(width: 15),
             Text(
@@ -731,7 +716,7 @@ class _WifiActionRow extends StatelessWidget {
               maxLines: 1,
               softWrap: false,
               overflow: TextOverflow.ellipsis,
-              style: TextStyle(color: labelColor, fontSize: 14, fontWeight: FontWeight.w500, height: 1.2),
+              style: const TextStyle(color: _kWifiRowLabelColor, fontSize: 13, fontWeight: FontWeight.w700, height: 1.2),
             ),
             const SizedBox(width: 11),
             Expanded(
@@ -744,7 +729,7 @@ class _WifiActionRow extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 8),
-            const Icon(Icons.chevron_right_rounded, color: Color(0xFF777E88), size: 18),
+            const NuiChevron(),
           ],
         ),
       ),

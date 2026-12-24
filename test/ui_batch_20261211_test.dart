@@ -58,21 +58,24 @@ void main() {
     expect(en.accLoginButton, 'Log In');
   });
 
-  test('设备详情（蓝牙版）：连接状态行、两颗独立按钮、三张带标题的卡、正常大小的删除按钮', () {
+  // 2026-12-24 同步小程序新版 UI，有意改口径：连接状态并回设备卡那一行、两颗按钮合回一张卡、
+  // 管理三行统一深灰、删除设备改为不带底色的红字。分组、顺序与各行内容的判据不变。
+  test('设备详情（蓝牙版）：设备卡 → 投屏 / 连接 → 三张带标题的卡 → 删除设备', () {
     final page = code('lib/src/features/devices/presentation/device_details_page.dart');
-    final body = page.substring(page.indexOf('class DeviceDetailsBody'), page.indexOf('class _ActionPill'));
-    final status = body.indexOf('l10n.devConnectionStatus');
-    final actions = body.indexOf('_ActionPill(');
+    final body = page.substring(page.indexOf('class DeviceDetailsBody'), page.indexOf('class _SummaryCard'));
+    final summary = body.indexOf('_SummaryCard(');
+    final actions = body.indexOf('label: l10n.devCast');
     final display = body.indexOf('title: l10n.devSectionDisplayPlayback');
     final info = body.indexOf('title: l10n.devSectionInfo');
     final manage = body.indexOf('title: l10n.devSectionManage');
-    final delete = body.indexOf('_DeleteDeviceButton(');
-    expect([status, actions, display, info, manage, delete].every((i) => i > 0), isTrue);
-    expect(status < actions && actions < display && display < info && info < manage && manage < delete, isTrue,
+    final delete = body.indexOf('DeleteDeviceText(');
+    expect([summary, actions, display, info, manage, delete].every((i) => i > 0), isTrue);
+    expect(summary < actions && actions < display && display < info && info < manage && manage < delete, isTrue,
         reason: '设备卡（含连接状态）→ 投屏 / 断开 → 显示与播放设置 → 设备信息 → 设备管理 → 删除设备');
-    expect('_ActionPill('.allMatches(body).length, 2, reason: '投屏、连接 / 断开各自一颗');
+    expect('_DeviceActionButton('.allMatches(body).length, 2, reason: '投屏、连接 / 断开在同一张卡里');
     final displayCard = body.substring(display, info);
-    expect(displayCard.contains('l10n.devCarouselSetting'), isTrue, reason: '轮播设置单独一张卡');
+    expect(displayCard.contains('l10n.devCarouselSetting,'), isTrue, reason: '轮播设置单独一张卡');
+    expect(displayCard.contains('l10n.devCarouselSettingDesc,'), isTrue, reason: '带一行说明');
     final infoCard = body.substring(info, manage);
     for (final key in ['l10n.devDeviceId', 'l10n.devScreenSize', 'l10n.devMaxPhotoCount']) {
       expect(infoCard.contains(key), isTrue, reason: key);
@@ -81,14 +84,11 @@ void main() {
     for (final key in ['l10n.devOtaUpgrade', 'l10n.devClearAll', 'l10n.devUnbindDevice']) {
       expect(manageCard.contains(key), isTrue, reason: key);
     }
+    expect(manageCard.contains('labelColor'), isFalse, reason: '三行统一深灰');
     expect(zh.devSectionDisplayPlayback, '显示与播放设置');
     expect(zh.devSectionInfo, '设备信息');
     expect(zh.devSectionManage, '设备管理');
-    expect(zh.devConnectionStatus, '设备连接状态');
     expect(zh.devMaxPhotoCount, '照片存储');
-    final button = page.substring(page.indexOf('class _DeleteDeviceButton'));
-    expect(button.contains('color: danger.withValues(alpha: 0.08)'), isTrue, reason: '淡红底');
-    expect(button.contains('height: 44'), isTrue, reason: '正常大小，与上面的按钮同高');
   });
 
   test('一键清空 / 解除绑定右侧说明去掉（蓝牙版、WiFi 版都改）', () {
@@ -159,6 +159,6 @@ void main() {
     expect(File('assets/images/default-avatar.png').existsSync(), isTrue);
     expect(File('assets/images/ai-welcome-star.png').existsSync(), isFalse);
     expect(File('assets/images/mine-header.jpg').existsSync(), isFalse);
-    expect(code('lib/src/features/ai/presentation/ai_chat_page.dart').contains("AiIcon('assets/images/ai-logo.png', size: 105)"), isTrue);
+    expect(code('lib/src/features/ai/presentation/ai_chat_page.dart').contains("AiIcon('assets/images/ai-logo.png', size: 79)"), isTrue);
   });
 }

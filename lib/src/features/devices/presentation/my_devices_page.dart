@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:BoltStar/src/shared/widgets/app_widgets.dart';
 import 'package:BoltStar/src/shared/widgets/device_name_dialog.dart';
 import 'package:BoltStar/src/shared/widgets/figma_common.dart';
+import 'package:BoltStar/src/shared/widgets/new_ui.dart';
 import '../../../shared/l10n/app_l10n.dart';
 import '../../../device/device_thumb.dart';
 import '../../wifi/presentation/wifi_device_detail_page.dart' show WifiActionBar;
@@ -124,6 +125,9 @@ class _MyDevicesPageState extends State<MyDevicesPage> {
   /// 设备列表滚动位置：新连上的设备排到第一张时要平滑滚回顶部（对齐小程序 2026-11-02）。
   final ScrollController _scroll = ScrollController();
 
+  /// 左右边距放在各块自己身上、不交给 [FigmaScreen]：列表视口占满屏宽，卡片投影才不会被裁掉。
+  static const _inset = EdgeInsets.symmetric(horizontal: 22);
+
   @override
   void didUpdateWidget(MyDevicesPage oldWidget) {
     super.didUpdateWidget(oldWidget);
@@ -158,18 +162,35 @@ class _MyDevicesPageState extends State<MyDevicesPage> {
     final failed = _devices.isEmpty && widget.loadError;
     return FigmaScreen(
       title: l10n.devMyDevicesTitle,
+      nuiTitle: true,
       scrollable: false,
+      bodyPadding: EdgeInsets.zero,
       body: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           const SizedBox(height: 20),
-          // 添加按钮常驻、单独一行右对齐（2026-11-06 起）；2026-12-11 去掉 WiFi版 / 蓝牙版 Tab 后下面直接是设备列表。
+          // 左「共 N 台设备」、右添加按钮，同一行；添加按钮常驻
           if (!widget.loading && !failed)
-            Align(
-              alignment: Alignment.centerRight,
-              child: _AddDeviceButton(onTap: widget.onAddDevice),
+            Padding(
+              padding: _inset,
+              child: Row(
+                children: [
+                  Expanded(
+                    child: _devices.isEmpty
+                        ? const SizedBox.shrink()
+                        : Text(
+                            l10n.devTotalDevices(_devices.length),
+                            style: const TextStyle(
+                              color: Color(0xFF8E8F94),
+                              fontSize: 12,
+                              height: 1.2,
+                            ),
+                          ),
+                  ),
+                  _AddDeviceButton(onTap: widget.onAddDevice),
+                ],
+              ),
             ),
-          const SizedBox(height: 12),
           Expanded(
             // 三分支互斥链（loading 优先）：加载中 → 失败重试 → 设备列表 / 空态。
             // 失败且无本地数据时显示「加载失败 + 重试」——断网时不能误显示「暂无设备」。
@@ -186,7 +207,7 @@ class _MyDevicesPageState extends State<MyDevicesPage> {
                     // 按上层排好的顺序（已连接蓝牙 → 在线 WiFi → 未连接蓝牙 → 离线 WiFi，组内按添加时间，见 sortMyDevices）。
                     child: ListView(
                       controller: _scroll,
-                      padding: const EdgeInsets.only(bottom: 12),
+                      padding: _inset.copyWith(top: 13, bottom: 24),
                       physics: const AlwaysScrollableScrollPhysics(),
                       children: _deviceCards(context),
                     ),
@@ -209,19 +230,12 @@ class _MyDevicesPageState extends State<MyDevicesPage> {
         ),
       ];
     }
-    final children = <Widget>[
-      // 与投屏记录页「共 N 条记录」同款
-      Padding(
-        padding: const EdgeInsets.only(top: 6, bottom: 0),
-        child: Text(
-          l10n.devTotalDevices(_devices.length),
-          style: const TextStyle(color: Color(0xFF777E88), fontSize: 12, height: 1),
-        ),
-      ),
-    ];
+    final children = <Widget>[];
     // WiFi 版与蓝牙版在同一个列表里（2026-12-11），各用各的卡片
     for (final device in _devices) {
-      children.add(const SizedBox(height: 12));
+      if (children.isNotEmpty) {
+        children.add(const SizedBox(height: 14));
+      }
       if (device.wifi) {
         children.add(
           _WifiDeviceCard(
@@ -364,7 +378,7 @@ class _PromotionTransitionState extends State<_PromotionTransition>
   }
 }
 
-/// 添加设备按钮（小程序 `.device-add-btn`，64rpx≈32，用 `home-add-icon.png`）。
+/// 添加设备按钮（小程序 `.device-add-btn`，62rpx=31，用 `home-add-icon.png`）。
 class _AddDeviceButton extends StatelessWidget {
   const _AddDeviceButton({this.onTap});
 
@@ -380,20 +394,22 @@ class _AddDeviceButton extends StatelessWidget {
           shape: BoxShape.circle,
           boxShadow: [
             BoxShadow(
-              color: const Color(0xFFFF661F).withValues(alpha: 0.18),
-              blurRadius: 12,
-              offset: const Offset(0, 6),
+              color: const Color(0xFFEF7C3A).withValues(alpha: 0.24),
+              blurRadius: 8,
+              offset: const Offset(0, 4),
             ),
           ],
         ),
         child: Image.asset(
           'assets/images/home-add-icon.png',
-          width: 32,
-          height: 32,
+          width: 31,
+          height: 31,
+          // 图源 936×936，按显示尺寸解码
+          cacheWidth: (31 * MediaQuery.devicePixelRatioOf(context)).round(),
           errorBuilder: (context, error, stackTrace) {
             return Container(
-              width: 32,
-              height: 32,
+              width: 31,
+              height: 31,
               decoration: const BoxDecoration(
                 color: Color(0xFFFF6A24),
                 shape: BoxShape.circle,
@@ -427,8 +443,7 @@ class _EmptyTab extends StatelessWidget {
       child: GestureDetector(
         behavior: HitTestBehavior.opaque,
         onTap: onTap,
-        child: FigmaGlassCard(
-          borderRadius: 14,
+        child: NuiCard(
           padding: const EdgeInsets.fromLTRB(18, 28, 18, 32),
           child: Column(
             mainAxisSize: MainAxisSize.min,
@@ -464,6 +479,7 @@ class _EmptyTab extends StatelessWidget {
                           'assets/images/home-add-icon.png',
                           width: 36,
                           height: 36,
+                          cacheWidth: (36 * MediaQuery.devicePixelRatioOf(context)).round(),
                           errorBuilder: (context, error, stackTrace) =>
                               const Icon(Icons.add_circle_rounded, color: Color(0xFFFF6A24), size: 36),
                         ),
@@ -476,7 +492,7 @@ class _EmptyTab extends StatelessWidget {
               Text(
                 title,
                 textAlign: TextAlign.center,
-                style: const TextStyle(color: Color(0xFF2A2D32), fontSize: 16, fontWeight: FontWeight.w700, height: 1.2),
+                style: const TextStyle(color: Color(0xFF2D2D2D), fontSize: 16, fontWeight: FontWeight.w700, height: 1.2),
               ),
               const SizedBox(height: 6),
               Text(desc, style: const TextStyle(color: Color(0xFFFF6A20), fontSize: 13, height: 1.2)),
@@ -521,46 +537,139 @@ class _DeviceCard extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // ⚠️ 「进详情」的点击区**只覆盖上半区（信息区）**，不再包整张卡片。
-    //
-    // 原来是整卡一个 GestureDetector(onTap: onOpenDetail)，底部「投屏 / 连接」按钮嵌在它里面。
-    // 虽然理论上内层 GestureDetector 会在手势竞技场里胜出，但实测点按钮却跳去了详情页——
-    // 与其去赌手势竞技场的解析顺序，不如**结构上让按钮栏根本不在详情点击区之下**：
-    // 详情手势只包住信息区，按钮栏是它的兄弟节点，物理上不可能被它抢走。
-    //
-    // 这也更贴近小程序：list.wxml 里卡片是 bindtap，两个按钮是 catchtap（显式阻止冒泡）。
-    return FigmaGlassCard(
-      // 卡片圆角 40rpx=20；上半区图标 + 文字信息（可点进详情），下半区操作栏。
-      borderRadius: 20,
+    final l10n = AppL10n.of(context);
+    return _DeviceCardFrame(
+      device: device,
+      onOpenDetail: onOpenDetail,
+      onRename: onRename,
+      status: [
+        Image.asset(
+          device.connected
+              ? 'assets/images/bluetooth-icon.png'
+              : 'assets/images/bluetooth-icon-not.png',
+          width: 10,
+          height: 13,
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) =>
+              const SizedBox(width: 10, height: 13),
+        ),
+        const SizedBox(width: 5),
+        Flexible(
+          child: Text(
+            device.connected ? l10n.devConnected : l10n.devDisconnected,
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              color: device.connected
+                  ? const Color(0xFF287DFF)
+                  : const Color(0xFF8E8F94),
+              fontSize: 11,
+              height: 1.2,
+            ),
+          ),
+        ),
+        if (device.connected && device.battery.isNotEmpty) ...[
+          const SizedBox(width: 12),
+          _CardBattery(label: device.battery),
+        ],
+      ],
+      actions: SizedBox(
+        height: 43,
+        child: Row(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Expanded(
+              child: _DeviceActionButton(
+                iconAsset: 'assets/images/screen-casting-icon01.png',
+                fallbackIcon: Icons.cast_rounded,
+                iconWidth: 17,
+                iconHeight: 17,
+                label: l10n.devCast,
+                color: const Color(0xFFEB5F1B),
+                onTap: onCast,
+              ),
+            ),
+            const Center(
+              child: SizedBox(
+                width: 0.5,
+                height: 18,
+                child: ColoredBox(color: Color(0xFFBCBCBC)),
+              ),
+            ),
+            Expanded(
+              child: _DeviceActionButton(
+                iconAsset: device.connected
+                    ? 'assets/images/disconnect-icon01.png'
+                    : 'assets/images/bluetooth-connection.png',
+                fallbackIcon: device.connected
+                    ? Icons.link_off_rounded
+                    : Icons.bluetooth_rounded,
+                iconWidth: 15,
+                iconHeight: 16,
+                label: device.connected
+                    ? l10n.devDisconnectShort
+                    : l10n.devConnectShort,
+                color: device.connected
+                    ? const Color(0xFFEB5F1B)
+                    : const Color(0xFF2079FC),
+                onTap: onToggleConnection,
+              ),
+            ),
+          ],
+        ),
+      ),
+    );
+  }
+}
+
+/// 设备卡版式，蓝牙版与 WiFi 版共用：上半设备图 + 名称（可改名）+ 尺寸 · 设备ID + 状态行，一条细线，下面一排操作。
+///
+/// ⚠️ 「进详情」的点击区**只覆盖上半区**，操作栏是它的兄弟节点：原来整卡一个手势、按钮嵌在里面，
+/// 实测点按钮会跳去详情页，所以结构上就不让两者重叠。
+class _DeviceCardFrame extends StatelessWidget {
+  const _DeviceCardFrame({
+    required this.device,
+    required this.onOpenDetail,
+    required this.onRename,
+    required this.status,
+    required this.actions,
+  });
+
+  final MyDeviceOverview device;
+  final VoidCallback onOpenDetail;
+  final VoidCallback onRename;
+
+  /// 状态行内容（图标、文案、信号、电量）。
+  final List<Widget> status;
+  final Widget actions;
+
+  @override
+  Widget build(BuildContext context) {
+    return NuiCard(
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           GestureDetector(
             behavior: HitTestBehavior.opaque,
             onTap: onOpenDetail,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 17, 0),
+            child: Container(
+              constraints: const BoxConstraints(minHeight: 102),
+              padding: const EdgeInsets.fromLTRB(25, 6, 18, 10),
               child: Row(
                 children: [
-                  // 设备图与首页同口径（2026-07-19 产品要求：首页/设备列表/设备详情同一张，
-                  // 且**不区分连接状态**，连接状态由蓝牙角标与状态文案表达）。
-                  // 2026-10-22 起按机型区分（EB-169 圆屏 / EC-370 / 其余默认），见 DeviceThumb。
-                  // 该图 166×166、四角 alpha=0 自带圆角，所以**不再加底色容器**——
-                  // 首页本身就没有底色，加了会在四角露出色晕，三处就不一致了。
+                  // 设备图与首页同口径（见 DeviceThumb），不区分连接状态；透明底线稿，不加底色容器
                   Image.asset(
                     device.thumbAsset,
-                    width: 60,
-                    height: 60,
+                    width: 52,
+                    height: 52,
                     fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) {
-                      return const Icon(
-                        Icons.photo_library_outlined,
-                        color: Color(0xFFEB5F1B),
-                        size: 34,
-                      );
-                    },
+                    errorBuilder: (context, error, stackTrace) => const Icon(
+                      Icons.photo_library_outlined,
+                      color: Color(0xFFEB5F1B),
+                      size: 34,
+                    ),
                   ),
-                  const SizedBox(width: 22),
+                  const SizedBox(width: 23),
                   Expanded(
                     child: Column(
                       mainAxisSize: MainAxisSize.min,
@@ -574,150 +683,77 @@ class _DeviceCard extends StatelessWidget {
                                 maxLines: 1,
                                 overflow: TextOverflow.ellipsis,
                                 style: const TextStyle(
-                                  color: Color(0xFF2A2D32),
-                                  fontSize: 20,
+                                  color: Color(0xFF2D2D2D),
+                                  fontSize: 16,
                                   fontWeight: FontWeight.w700,
-                                  height: 1.15,
+                                  height: 1.2,
                                 ),
                               ),
                             ),
-                            // 点击区 40×40（见 FigmaEditIconButton）：原来是 18×18 的
-                            // 裸 Image，用户反馈「很难点击到」。图标自带 11px 留白，
-                            // 原先的 SizedBox(width: 3) / SizedBox(height: 7) 一并去掉。
+                            // 点击区 40×40（见 FigmaEditIconButton），图标自带留白，上下不再另加间距
                             FigmaEditIconButton(onTap: onRename),
                           ],
                         ),
                         _SizeIdLine(device: device),
                         const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            // 连接状态：蓝牙图标 + 文案。
-                            Image.asset(
-                              device.connected
-                                  ? 'assets/images/bluetooth-icon.png'
-                                  : 'assets/images/bluetooth-icon-not.png',
-                              width: 11,
-                              height: 14,
-                              fit: BoxFit.contain,
-                              errorBuilder: (context, error, stackTrace) =>
-                                  const SizedBox(width: 11, height: 14),
-                            ),
-                            const SizedBox(width: 5),
-                            Text(
-                              device.connected
-                                  ? AppL10n.of(context).devConnected
-                                  : AppL10n.of(context).devDisconnected,
-                              style: TextStyle(
-                                color: device.connected
-                                    ? const Color(0xFF287DFF)
-                                    : const Color(0xFF9BA2AD),
-                                fontSize: 12,
-                                height: 1,
-                              ),
-                            ),
-                            if (device.connected &&
-                                device.battery.isNotEmpty) ...[
-                              const SizedBox(width: 13),
-                              Image.asset(
-                                _batteryIconForLabel(device.battery),
-                                width: 24,
-                                fit: BoxFit.contain,
-                                errorBuilder: (context, error, stackTrace) =>
-                                    const Icon(
-                                      Icons.battery_4_bar_rounded,
-                                      size: 16,
-                                      color: Color(0xFF737B86),
-                                    ),
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                device.battery,
-                                style: const TextStyle(
-                                  color: Color(0xFF737B86),
-                                  fontSize: 12,
-                                  height: 1,
-                                ),
-                              ),
-                            ],
-                          ],
-                        ),
+                        Row(children: status),
                       ],
                     ),
-                  ),
-                  const Icon(
-                    Icons.chevron_right_rounded,
-                    size: 20,
-                    color: Color(0xFF777E88),
                   ),
                 ],
               ),
             ),
           ),
-          const SizedBox(height: 17),
-          // 操作栏（投屏 | 连接/断开）：与上面的详情点击区是**兄弟节点**，
-          // 不在它的手势范围内，所以这两个按钮的点击不可能被「进详情」抢走。
-          Container(
-            height: 42,
-            // 对齐小程序 .device-actions：白 0.4 平底 + 轻投影（原来是左右白渐变、无阴影）。
-            decoration: BoxDecoration(
-              color: Colors.white.withValues(alpha: 0.4),
-              borderRadius: BorderRadius.circular(20),
-              border: Border.all(color: Colors.white.withValues(alpha: 0.31)),
-              boxShadow: const [
-                BoxShadow(
-                  color: Color.fromRGBO(44, 63, 97, 0.03),
-                  offset: Offset(0, 4),
-                  blurRadius: 12.1,
-                ),
-              ],
-            ),
-            // crossAxisAlignment.stretch：让两个按钮铺满 42 高度，点击区覆盖整颗按钮（Bug20）。
-            child: Row(
+          Padding(
+            padding: const EdgeInsets.symmetric(horizontal: 8),
+            child: Column(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
-                Expanded(
-                  child: _DeviceActionButton(
-                    iconAsset: 'assets/images/screen-casting-icon01.png',
-                    fallbackIcon: Icons.cast_rounded,
-                    iconWidth: 20,
-                    iconHeight: 20,
-                    label: AppL10n.of(context).devCast,
-                    // 投屏文案/图标为橙色（对齐小程序 .projection-action #eb5f1b）。
-                    color: const Color(0xFFEB5F1B),
-                    onTap: onCast,
-                  ),
+                const SizedBox(
+                  height: 0.5,
+                  child: ColoredBox(color: Color(0xFFBCBCBC)),
                 ),
-                const Center(
-                  child: SizedBox(
-                    width: 1,
-                    height: 19,
-                    child: ColoredBox(color: Color(0xFFDADDDF)),
-                  ),
-                ),
-                Expanded(
-                  child: _DeviceActionButton(
-                    iconAsset: device.connected
-                        ? 'assets/images/disconnect-icon01.png'
-                        : 'assets/images/bluetooth-connection.png',
-                    fallbackIcon: device.connected
-                        ? Icons.link_off_rounded
-                        : Icons.bluetooth_rounded,
-                    iconWidth: 20,
-                    iconHeight: 20,
-                    label: device.connected
-                        ? AppL10n.of(context).devDisconnectShort
-                        : AppL10n.of(context).devConnectShort,
-                    color: device.connected
-                        ? const Color(0xFFEB5F1B)
-                        : const Color(0xFF2079FC),
-                    onTap: onToggleConnection,
-                  ),
-                ),
+                actions,
               ],
             ),
           ),
         ],
       ),
+    );
+  }
+}
+
+/// 状态行里的电池图标 + 电量。
+class _CardBattery extends StatelessWidget {
+  const _CardBattery({required this.label});
+
+  final String label;
+
+  @override
+  Widget build(BuildContext context) {
+    return Row(
+      mainAxisSize: MainAxisSize.min,
+      children: [
+        Image.asset(
+          _batteryIconForLabel(label),
+          width: 20,
+          fit: BoxFit.contain,
+          errorBuilder: (context, error, stackTrace) => const Icon(
+            Icons.battery_4_bar_rounded,
+            size: 14,
+            color: Color(0xFF777E88),
+          ),
+        ),
+        const SizedBox(width: 5),
+        Text(
+          label,
+          style: const TextStyle(
+            color: Color(0xFF777E88),
+            fontSize: 11,
+            height: 1.2,
+          ),
+        ),
+      ],
     );
   }
 }
@@ -759,13 +795,17 @@ class _DeviceActionButton extends StatelessWidget {
                 Icon(fallbackIcon, size: 16, color: color),
           ),
           const SizedBox(width: 5),
-          Text(
-            label,
-            style: TextStyle(
-              color: color,
-              fontSize: 14,
-              fontWeight: FontWeight.w500,
-              height: 1,
+          Flexible(
+            child: Text(
+              label,
+              maxLines: 1,
+              overflow: TextOverflow.ellipsis,
+              style: TextStyle(
+                color: color,
+                fontSize: 13.5,
+                fontWeight: FontWeight.w700,
+                height: 1.1,
+              ),
             ),
           ),
         ],
@@ -788,7 +828,7 @@ class _SizeIdLine extends StatelessWidget {
       id.isEmpty ? size : '$size · ${AppL10n.of(context).devDeviceId} $id',
       maxLines: 1,
       overflow: TextOverflow.ellipsis,
-      style: const TextStyle(color: Color(0xFF8B9098), fontSize: 12, height: 1.3),
+      style: const TextStyle(color: Color(0xFF8E8F94), fontSize: 11, height: 1.2),
     );
   }
 }
@@ -824,108 +864,40 @@ class _WifiDeviceCard extends StatelessWidget {
       _ => const Color(0xFF9BA2AD),
     };
     final battery = status.battery;
-    return FigmaGlassCard(
-      borderRadius: 20,
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          GestureDetector(
-            behavior: HitTestBehavior.opaque,
-            onTap: onOpenDetail,
-            child: Padding(
-              padding: const EdgeInsets.fromLTRB(20, 24, 17, 0),
-              child: Row(
-                children: [
-                  Image.asset(
-                    device.thumbAsset,
-                    width: 60,
-                    height: 60,
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) => const Icon(
-                      Icons.photo_library_outlined,
-                      color: Color(0xFFEB5F1B),
-                      size: 34,
-                    ),
-                  ),
-                  const SizedBox(width: 22),
-                  Expanded(
-                    child: Column(
-                      mainAxisSize: MainAxisSize.min,
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Row(
-                          children: [
-                            Flexible(
-                              child: Text(
-                                device.name,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: const TextStyle(
-                                  color: Color(0xFF2A2D32),
-                                  fontSize: 20,
-                                  fontWeight: FontWeight.w700,
-                                  height: 1.15,
-                                ),
-                              ),
-                            ),
-                            FigmaEditIconButton(onTap: onRename),
-                          ],
-                        ),
-                        _SizeIdLine(device: device),
-                        const SizedBox(height: 6),
-                        Row(
-                          children: [
-                            if (status.status == WifiOnlineStatus.loading)
-                              const WifiMiniSpinner(size: 11)
-                            else
-                              Icon(Icons.wifi_rounded, size: 14, color: stateColor),
-                            const SizedBox(width: 5),
-                            Text(
-                              status.text(l10n),
-                              style: TextStyle(color: stateColor, fontSize: 12, height: 1),
-                            ),
-                            if (online && status.signalBars > 0) ...[
-                              const SizedBox(width: 8),
-                              SignalBars(level: status.signalBars),
-                            ],
-                            if (battery != null) ...[
-                              const SizedBox(width: 13),
-                              Image.asset(
-                                _batteryIconForLabel('$battery%'),
-                                width: 24,
-                                fit: BoxFit.contain,
-                                errorBuilder: (context, error, stackTrace) => const Icon(
-                                  Icons.battery_4_bar_rounded,
-                                  size: 16,
-                                  color: Color(0xFF737B86),
-                                ),
-                              ),
-                              const SizedBox(width: 5),
-                              Text(
-                                '$battery%',
-                                style: const TextStyle(color: Color(0xFF737B86), fontSize: 12, height: 1),
-                              ),
-                            ],
-                          ],
-                        ),
-                      ],
-                    ),
-                  ),
-                  const Icon(Icons.chevron_right_rounded, size: 20, color: Color(0xFF777E88)),
-                ],
-              ),
-            ),
+    return _DeviceCardFrame(
+      device: device,
+      onOpenDetail: onOpenDetail,
+      onRename: onRename,
+      status: [
+        if (status.status == WifiOnlineStatus.loading)
+          const WifiMiniSpinner(size: 11)
+        else
+          Icon(Icons.wifi_rounded, size: 13, color: stateColor),
+        const SizedBox(width: 5),
+        Flexible(
+          child: Text(
+            status.text(l10n),
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(color: stateColor, fontSize: 11, height: 1.2),
           ),
-          const SizedBox(height: 17),
-          WifiActionBar(
-            castLabel: l10n.devCast,
-            slideshowLabel: l10n.wifiSlideshowSettings,
-            onCast: onCast,
-            onSlideshow: onSlideshow,
-            // 轮播中标记只在 running 且设备在线时显示（2026-11-05，同小程序）
-            slideshowOn: device.wifiSlideshowOn && status.status == WifiOnlineStatus.online,
-          ),
+        ),
+        if (online && status.signalBars > 0) ...[
+          const SizedBox(width: 12),
+          SignalBars(level: status.signalBars),
         ],
+        if (battery != null) ...[
+          const SizedBox(width: 12),
+          _CardBattery(label: '$battery%'),
+        ],
+      ],
+      actions: WifiActionBar(
+        castLabel: l10n.devCast,
+        slideshowLabel: l10n.wifiSlideshowSettings,
+        onCast: onCast,
+        onSlideshow: onSlideshow,
+        // 轮播中标记只在 running 且设备在线时显示（2026-11-05，同小程序）
+        slideshowOn: device.wifiSlideshowOn && online,
       ),
     );
   }

@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 
+import '../../../device/device_thumb.dart';
 import '../../../network/api_exception.dart';
 import '../../../network/boltfox_api.dart';
 import '../../../routes/app_routes.dart';
@@ -206,7 +207,8 @@ class _WifiShareAcceptPageState extends State<WifiShareAcceptPage> {
           child: Column(
             children: [
               if (canAccept) ...[
-                Image.asset('assets/images/home-device-thumb.png', width: 120, height: 120),
+                // 只有 WiFi 版能分享；邀请里不带屏幕尺寸，用 WiFi 版大图
+                Image.asset(DeviceThumb.wifiLargeAsset, width: 120, height: 120),
                 const SizedBox(height: 16),
               ],
               Text(
