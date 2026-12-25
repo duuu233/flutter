@@ -29,6 +29,7 @@
 | 逐个接口查参数、重试规则、错误码 | [`architecture/APP接口清单.md`](architecture/APP接口清单.md) |
 | 开放平台方案（产品方向已定，待后端评审） | [`integration/开放平台方案.md`](integration/开放平台方案.md) |
 | 合作伙伴接入方案：API + SDK 的结论与建议（待甲方确认） | [`integration/合作伙伴接入方案-结论与建议.md`](integration/合作伙伴接入方案-结论与建议.md) |
+| 合作伙伴测试环境：部署、安全、限流、运维（待后端和运维评审） | [`integration/合作伙伴测试环境方案.md`](integration/合作伙伴测试环境方案.md) |
 | iOS 内购、Base64 收据与后端交付契约 | [`integration/IOS_IN_APP_PURCHASE.md`](integration/IOS_IN_APP_PURCHASE.md) |
 | iOS 支付后端示例差异及确认问题 | [`integration/IOS_IAP_BACKEND_ALIGNMENT.md`](integration/IOS_IAP_BACKEND_ALIGNMENT.md) |
 | 查看 App/小程序差异 | [`integration/APP_VS_MINIPROGRAM.md`](integration/APP_VS_MINIPROGRAM.md) |
