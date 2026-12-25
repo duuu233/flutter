@@ -3,7 +3,7 @@ part of 'home_page.dart';
 /// 首页相关页面统一的文字样式表。
 ///
 /// 各场景共用：`slogan` 用于标语，`deviceCardTitle`/`deviceMeta`/`deviceBattery`/`unboundHint` 用于设备卡，
-/// `entryTitle` 用于入口宫格，`navTitle`/`bindTitle`/`bindSubtitle`/`orangeLink` 用于绑定流程，
+/// `entryTitle` 用于入口宫格，`navTitle`/`sectionTitle`/`bindTitle`/`bindSubtitle`/`orangeLink` 用于绑定流程，
 /// `sheet*`/`help*` 用于底部弹层。
 class _HomeTextStyles {
   const _HomeTextStyles._();
@@ -62,6 +62,14 @@ class _HomeTextStyles {
     fontSize: 12,
     fontWeight: FontWeight.w400,
     height: 1.5,
+  );
+
+  // 绑定流程「附近设备」标题
+  static const sectionTitle = TextStyle(
+    color: Color(0xFF2A2D32),
+    fontSize: 16,
+    fontWeight: FontWeight.w600,
+    height: 1.2,
   );
 
   // .scan-title → 40rpx(=20) / weight 700 / #2a2d32

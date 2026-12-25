@@ -45,3 +45,7 @@
 - 新增 `test/new_ui_test.dart`；`device_thumb_test` 增加 WiFi 版三档；`ui_batch_20261211_test`、`my_devices_single_list_test`、`unused_assets_test` 按新口径调整，原因写在用例里。
 - 只做了静态检查：Dart 括号与字符串配平、代码引用的图片都存在、改动文件里没有孤立的私有标识符、原生 XML / JSON 可解析。
 - 需要在有 Flutter 3.44.6 的机器上运行 `flutter analyze` 和 `flutter test`，并真机查看各页、冷启动衔接、英文 / 日文和小屏。
+
+## 修复：打包报错
+
+换新样式时误删了 `_HomeTextStyles.sectionTitle`，绑定设备页的「附近设备」标题还在用，导致 `Member not found` 打包失败。已按原值补回；全仓静态检查没有其他同类引用，未运行 analyze / test / 打包。
