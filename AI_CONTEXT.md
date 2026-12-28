@@ -508,6 +508,12 @@ message substrings.
   if we cannot reach that device, neither half runs — no `0x12` was ever sent, so dropping records
   would lose them without the user touching the device. A failing `0x01` mask read is likewise
   non-blocking: it is only an optimisation, its failure must not take the record half down with it.
+- 2026-12-28 (sizes follow the Figma design). Home, Mine, My Devices, device details (BLE and WiFi)
+  and AI chat are laid out at the 375 design width and scaled as a whole by `NuiDesignScale`
+  (`new_ui.dart`, 0.85–1.2). Write design values directly in these pages; do not multiply by screen
+  width and do not nest the widget. Dialogs, sheets and other pages are not scaled. Not yet run
+  through analyze/test or a real device. See
+  [Figma size alignment](docs/history/2026-12/2026-12-28-figma-size-alignment.md).
 - 2026-12-24 (new UI, mirrors the mini program). Shared skin lives in
   `lib/src/shared/widgets/new_ui.dart`: page background (painted, no image), cards, section titles,
   back button and the tab bar used by both Home and Mine. Do not draw per-page copies. The native

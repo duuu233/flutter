@@ -302,20 +302,29 @@ String _orientationActiveIcon(String key) =>
 /// ⚠️ 两个上拉浮层是按这组比例**实算**自己该贴哪一格的（见 `_buildPopover`，
 /// 它读的是同一个常量），所以改数值不必再改浮层，但要一起回归看一眼。
 const List<int> _kToolFlex = <int>[114, 114, 140, 142];
-const double _kToolGap = 4;
+
+/// 中文用设计稿的比例（60 : 60 : 81 : 106）：词短，不需要给前两格让宽度。
+const List<int> _kToolFlexZh = <int>[100, 100, 135, 176];
+
+List<int> _toolFlexOf(AppL10n l10n) =>
+    l10n.language == AppLanguage.zh || l10n.language == AppLanguage.zhHant
+    ? _kToolFlexZh
+    : _kToolFlex;
+
+const double _kToolGap = 4.5;
 const double _kToolHeight = 29;
 const Color _kToolText = Color(0xFF585E61);
 
 /// 工具胶囊与输入框的描边（新版 UI）。
 const Color _kToolBorder = Color(0xFFD6D6D6);
 
-/// 工具胶囊里文字的**基准/上限**字号（小程序 25rpx≈12.5；2026-08-28 收到 12）。
+/// 工具胶囊里文字的**基准/上限**字号（设计稿 12.6）。
 ///
 /// ⚠️ 这不是最终字号：最终值由 [_AiChatPageState._resolveToolFontSizes] 按格宽算出来 ——
 /// 前三格**共用**一个（保证一样大），一键生图在此基础上大一号。
 /// 中文/日文放得下时缩放为 1，最终就等于这个数；英文会按最窄那格等比缩。
 /// 嫌小**先看 [_kToolFlex] 的分配**，那才是瓶颈；调大这个数只会让缩放比例更小、于事无补。
-const double _kToolFontSize = 12;
+const double _kToolFontSize = 12.5;
 
 /// 胶囊左右内边距：文字不要贴着圆角边（小程序那边靠 grid 的余量带出同样的呼吸感）。
 /// ⚠️ 2026-08-31 由 8 收到 6：四个格子的「非文字开销」（内边距 + 图标 + 间距 + 箭头）
@@ -2532,22 +2541,24 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
-    return FigmaScreen(
-      // 顶部导航自绘（返回 + 历史入口 + 会话标题 + Token 胶囊），所以不给 FigmaScreen 传 title。
-      scrollable: false,
-      bodyPadding: EdgeInsets.zero,
-      body: Column(
-        children: [
-          _buildHeader(),
-          if (_banned) _buildBannedBar(),
-          Expanded(child: _buildMessages()),
-          if (_sending) _buildStopPill(),
-          // 两个浮层放在消息区与输入卡之间：视觉上就是「浮在输入卡上方」，而聊天区是 Expanded，
-          // 弹出时只是被压短一点，输入卡本身纹丝不动（小程序那边靠 absolute 定位达到同样效果）。
-          if (_showOrientationPicker) _buildOrientationPopover(),
-          if (_showStylePicker) _buildStylePopover(),
-          _buildInputArea(),
-        ],
+    return NuiDesignScale(
+      child: FigmaScreen(
+        // 顶部导航自绘（返回 + 历史入口 + 会话标题 + Token 胶囊），所以不给 FigmaScreen 传 title。
+        scrollable: false,
+        bodyPadding: EdgeInsets.zero,
+        body: Column(
+          children: [
+            _buildHeader(),
+            if (_banned) _buildBannedBar(),
+            Expanded(child: _buildMessages()),
+            if (_sending) _buildStopPill(),
+            // 两个浮层放在消息区与输入卡之间：视觉上就是「浮在输入卡上方」，而聊天区是 Expanded，
+            // 弹出时只是被压短一点，输入卡本身纹丝不动（小程序那边靠 absolute 定位达到同样效果）。
+            if (_showOrientationPicker) _buildOrientationPopover(),
+            if (_showStylePicker) _buildStylePopover(),
+            _buildInputArea(),
+          ],
+        ),
       ),
     );
   }
@@ -2578,7 +2589,7 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
       behavior: HitTestBehavior.opaque,
       onTap: _dismissKeyboardAndTools, // 点导航行空白处同样收键盘 + 收浮层
       child: SizedBox(
-        height: 44,
+        height: 56,
         child: Stack(
           children: [
             // 标题真正屏幕居中（不是「按钮之间居中」），定宽 170 超出省略：
@@ -2603,14 +2614,14 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
             Align(
               alignment: Alignment.centerLeft,
               child: Padding(
-                padding: const EdgeInsets.only(left: 4),
+                padding: const EdgeInsets.only(left: 10.5),
                 child: FigmaBackButton(onTap: () => Navigator.maybePop(context)),
               ),
             ),
             Align(
               alignment: Alignment.centerRight,
               child: Padding(
-                padding: const EdgeInsets.only(right: 4),
+                padding: const EdgeInsets.only(right: 10.5),
                 child: _buildHistoryButton(),
               ),
             ),
@@ -2620,8 +2631,8 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
     );
   }
 
-  /// 历史会话入口。图源几何与返回键完全一致（白块只占画布 48.5%、且偏上 5.15%），
-  /// 所以处理方式也一致：图放到 62、再下推 5.15%，命中盒仍是 44。详见 [FigmaBackButton]。
+  /// 历史会话入口。图源四周留白多（白块只占画布 48.5%、且偏上 5.15%），
+  /// 所以图放到设计稿的 59、再下推 5.15%，命中盒仍是 44。
   Widget _buildHistoryButton() {
     return GestureDetector(
       behavior: HitTestBehavior.opaque,
@@ -2630,13 +2641,13 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
         width: 44,
         height: 44,
         child: OverflowBox(
-          maxWidth: 62,
-          maxHeight: 62,
+          maxWidth: 59,
+          maxHeight: 59,
           child: Transform.translate(
-            offset: const Offset(0, 62 * 0.0515),
+            offset: const Offset(0, 59 * 0.0515),
             child: const AiIcon(
               'assets/images/ai-history-button.png',
-              size: 62,
+              size: 59,
             ),
           ),
         ),
@@ -2709,12 +2720,12 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
     ];
     return SingleChildScrollView(
       child: Padding(
-        padding: const EdgeInsets.fromLTRB(18, 60, 18, 15),
+        padding: const EdgeInsets.fromLTRB(18, 54, 18, 15),
         child: Column(
           children: [
             // 星宝形象（2026-12-11 换成产品给的 AI-LOGO，同小程序；原橙色星星 ai-welcome-star.png 已删）
             const AiIcon('assets/images/ai-logo.png', size: 79),
-            const SizedBox(height: 15),
+            const SizedBox(height: 13),
             Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
@@ -2726,7 +2737,8 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
                       color: Color(0xFF585E61),
                       fontSize: 16,
                       fontWeight: FontWeight.w700,
-                      letterSpacing: 1.5,
+                      height: 1.2,
+                      letterSpacing: 1.8,
                     ),
                   ),
                 ),
@@ -3521,6 +3533,7 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
   /// 后两格文字更长，等分会挤成两行。
   Widget _buildQuickTools() {
     final l10n = AppL10n.of(context);
+    final toolFlex = _toolFlexOf(l10n);
     // ⚠️ 必须先量宽度再决定字号（2026-08-31 需求 6），理由见 [_resolveToolFontSizes]。
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -3528,7 +3541,7 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
         return Row(
           children: [
             Expanded(
-              flex: _kToolFlex[0],
+              flex: toolFlex[0],
               child: _buildQuickTool(
                 icon: 'assets/images/ai-album-outline.png',
                 label: l10n.aiAlbum,
@@ -3538,7 +3551,7 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
             ),
             const SizedBox(width: _kToolGap),
             Expanded(
-              flex: _kToolFlex[1],
+              flex: toolFlex[1],
               child: _buildQuickTool(
                 icon: 'assets/images/ai-camera-outline.png',
                 label: l10n.aiCamera,
@@ -3548,12 +3561,12 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
             ),
             const SizedBox(width: _kToolGap),
             Expanded(
-              flex: _kToolFlex[2],
+              flex: toolFlex[2],
               child: _buildOrientationButton(font.compact),
             ),
             const SizedBox(width: _kToolGap),
             Expanded(
-              flex: _kToolFlex[3],
+              flex: toolFlex[3],
               child: _buildGenerateButton(font.generate),
             ),
           ],
@@ -3596,9 +3609,10 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
     if (!totalWidth.isFinite || totalWidth <= 0) {
       return (compact: _kToolFontSize, generate: _kToolFontSize);
     }
-    final flexTotal = _kToolFlex.reduce((a, b) => a + b);
-    final usable = totalWidth - _kToolGap * (_kToolFlex.length - 1);
-    double cellWidth(int i) => usable * _kToolFlex[i] / flexTotal;
+    final toolFlex = _toolFlexOf(l10n);
+    final flexTotal = toolFlex.reduce((a, b) => a + b);
+    final usable = totalWidth - _kToolGap * (toolFlex.length - 1);
+    double cellWidth(int i) => usable * toolFlex[i] / flexTotal;
 
     // 每格留给文字的宽度 = 格宽 − 左右内边距 − 图标 − 图标与文字的间距
     //（比例格右侧还多一枚箭头和一个间距）。
@@ -3803,7 +3817,7 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
     final canSend =
         _input.text.trim().isNotEmpty && !_sending && !_submitting && !_banned;
     return Container(
-      constraints: const BoxConstraints(minHeight: 41),
+      constraints: const BoxConstraints(minHeight: 40),
       // 右侧是 35 的圆钮，右边只留 3，四周才等距
       padding: const EdgeInsets.only(left: 12, right: 3),
       decoration: BoxDecoration(
@@ -4495,21 +4509,22 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
     required Widget child,
     bool alignRight = false,
   }) {
+    final toolFlex = _toolFlexOf(AppL10n.of(context));
     return LayoutBuilder(
       builder: (context, constraints) {
         const inset = _kInputCardMargin + _kInputCardPadding;
         final content = constraints.maxWidth - inset * 2;
         var totalFlex = 0;
-        for (final flex in _kToolFlex) {
+        for (final flex in toolFlex) {
           totalFlex += flex;
         }
         final unit =
-            (content - _kToolGap * (_kToolFlex.length - 1)) / totalFlex;
+            (content - _kToolGap * (toolFlex.length - 1)) / totalFlex;
         var cellLeft = inset;
         for (var i = 0; i < cellIndex; i++) {
-          cellLeft += unit * _kToolFlex[i] + _kToolGap;
+          cellLeft += unit * toolFlex[i] + _kToolGap;
         }
-        final cellWidth = unit * _kToolFlex[cellIndex];
+        final cellWidth = unit * toolFlex[cellIndex];
         final wanted = alignRight
             ? cellLeft + cellWidth - width
             : cellLeft + cellWidth / 2 - width / 2;

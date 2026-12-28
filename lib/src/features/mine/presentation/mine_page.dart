@@ -9,8 +9,8 @@ import '../../star/star_coin_api.dart';
 
 /// 「我的」页：对照微信小程序 `photo-album/pages/mine` 精准还原。
 ///
-/// 换算约定：小程序 1rpx ≈ 0.5 逻辑像素（750rpx = 屏宽）。
-/// 左右边距 36rpx(=18)，与首页设备卡、宫格一致。
+/// 尺寸取设计稿（375 宽）的数值，整页由 `NuiDesignScale` 按屏宽等比缩放。
+/// 资料卡左右边距 18，与首页设备卡、宫格一致；下面的卡片按设计稿再收一点。
 class MinePage extends StatefulWidget {
   const MinePage({super.key, required this.state, required this.onOpenHome});
 
@@ -24,8 +24,11 @@ class MinePage extends StatefulWidget {
 class _MinePageState extends State<MinePage> with RouteAware {
   static const _inset = EdgeInsets.symmetric(horizontal: 18);
 
-  /// 「服务与帮助」三行比上面的卡片左右各再收 4。
-  static const _rowInset = EdgeInsets.symmetric(horizontal: 22);
+  /// 「我的设备 / 我的上传」两张卡。
+  static const _cardInset = EdgeInsets.symmetric(horizontal: 22);
+
+  /// 「服务与帮助」标题与三行。
+  static const _rowInset = EdgeInsets.symmetric(horizontal: 23);
 
   @override
   void initState() {
@@ -118,6 +121,7 @@ class _MinePageState extends State<MinePage> with RouteAware {
       children: [
         const NuiPageBackground(),
         SafeArea(
+          minimum: EdgeInsets.only(bottom: NuiTabBar.bottomInset(context)),
           // 竖向结构与首页 [_HomeMainView] 一致：
           //   Expanded(滚动区) + 底部 Tab 栏（固定，永远在视口内）。
           // 2026-08-19 修：原来整页（含底栏）都塞在同一个 SingleChildScrollView 里，
@@ -146,7 +150,7 @@ class _MinePageState extends State<MinePage> with RouteAware {
                               textAlign: TextAlign.center,
                               style: _MineTextStyles.navTitle,
                             ),
-                            const SizedBox(height: 24),
+                            const SizedBox(height: 46),
                             Padding(
                               padding: _inset,
                               child: _ProfileCard(
@@ -171,7 +175,7 @@ class _MinePageState extends State<MinePage> with RouteAware {
                             // space-evenly，两卡时中间会空出一大块），中缝 21rpx≈10.5，
                             // 与小程序 `.quick-grid { gap: 21rpx } .quick-card { flex: 1 1 0 }` 同口径。
                             Padding(
-                              padding: _inset,
+                              padding: _cardInset,
                               child: Row(
                                 children: [
                                   Expanded(
@@ -222,7 +226,7 @@ class _MinePageState extends State<MinePage> with RouteAware {
                             // 服务与帮助：margin-top 86rpx(=43)。
                             const SizedBox(height: 43),
                             Padding(
-                              padding: _inset,
+                              padding: _rowInset,
                               child: Align(
                                 alignment: Alignment.centerLeft,
                                 child: Text(
@@ -311,7 +315,6 @@ class _MinePageState extends State<MinePage> with RouteAware {
                 mineLabel: AppL10n.of(context).tabMine,
                 onSelect: (_) => onOpenHome(),
               ),
-              const SizedBox(height: 8),
             ],
           ),
         ),
@@ -341,7 +344,7 @@ class _ProfileCard extends StatelessWidget {
       onTap: onTap,
       child: NuiCard(
         height: 122,
-        padding: const EdgeInsets.fromLTRB(26, 0, 30, 0),
+        padding: const EdgeInsets.fromLTRB(26, 0, 31, 0),
         child: Row(
           children: [
             _Avatar(avatarUrl: avatarUrl),
@@ -370,7 +373,7 @@ class _ProfileCard extends StatelessWidget {
               ),
             ),
             const SizedBox(width: 10),
-            const NuiChevron(size: 11, strokeWidth: 2),
+            const NuiChevron(size: 10, strokeWidth: 2),
           ],
         ),
       ),
@@ -462,6 +465,8 @@ class _FeatureCard extends StatelessWidget {
       onTap: onTap,
       child: NuiCard(
         height: 148,
+        // 设计稿里图标与文字整组比卡片中线低 6
+        padding: const EdgeInsets.only(top: 12),
         child: Column(
           mainAxisAlignment: MainAxisAlignment.center,
           children: [
@@ -580,7 +585,7 @@ class _ServiceRow extends StatelessWidget {
               ),
               const SizedBox(width: 8),
             ],
-            const NuiChevron(strokeWidth: 1.5),
+            const NuiChevron(strokeWidth: 2),
           ],
         ),
       ),

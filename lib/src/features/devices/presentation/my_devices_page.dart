@@ -126,7 +126,7 @@ class _MyDevicesPageState extends State<MyDevicesPage> {
   final ScrollController _scroll = ScrollController();
 
   /// 左右边距放在各块自己身上、不交给 [FigmaScreen]：列表视口占满屏宽，卡片投影才不会被裁掉。
-  static const _inset = EdgeInsets.symmetric(horizontal: 22);
+  static const _inset = EdgeInsets.symmetric(horizontal: 22.5);
 
   @override
   void didUpdateWidget(MyDevicesPage oldWidget) {
@@ -160,60 +160,62 @@ class _MyDevicesPageState extends State<MyDevicesPage> {
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
     final failed = _devices.isEmpty && widget.loadError;
-    return FigmaScreen(
-      title: l10n.devMyDevicesTitle,
-      nuiTitle: true,
-      scrollable: false,
-      bodyPadding: EdgeInsets.zero,
-      body: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          const SizedBox(height: 20),
-          // 左「共 N 台设备」、右添加按钮，同一行；添加按钮常驻
-          if (!widget.loading && !failed)
-            Padding(
-              padding: _inset,
-              child: Row(
-                children: [
-                  Expanded(
-                    child: _devices.isEmpty
-                        ? const SizedBox.shrink()
-                        : Text(
-                            l10n.devTotalDevices(_devices.length),
-                            style: const TextStyle(
-                              color: Color(0xFF8E8F94),
-                              fontSize: 12,
-                              height: 1.2,
+    return NuiDesignScale(
+      child: FigmaScreen(
+        title: l10n.devMyDevicesTitle,
+        nuiTitle: true,
+        scrollable: false,
+        bodyPadding: EdgeInsets.zero,
+        body: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            const SizedBox(height: 8),
+            // 左「共 N 台设备」、右添加按钮，同一行；添加按钮常驻
+            if (!widget.loading && !failed)
+              Padding(
+                padding: _inset,
+                child: Row(
+                  children: [
+                    Expanded(
+                      child: _devices.isEmpty
+                          ? const SizedBox.shrink()
+                          : Text(
+                              l10n.devTotalDevices(_devices.length),
+                              style: const TextStyle(
+                                color: Color(0xFF8E8F94),
+                                fontSize: 12,
+                                height: 1.2,
+                              ),
                             ),
-                          ),
-                  ),
-                  _AddDeviceButton(onTap: widget.onAddDevice),
-                ],
-              ),
-            ),
-          Expanded(
-            // 三分支互斥链（loading 优先）：加载中 → 失败重试 → 设备列表 / 空态。
-            // 失败且无本地数据时显示「加载失败 + 重试」——断网时不能误显示「暂无设备」。
-            child: widget.loading
-                ? const PageLoading()
-                : failed
-                ? PageLoadError(
-                    onRetry: () => widget.onRefresh?.call(),
-                  )
-                : RefreshIndicator(
-                    // 下拉刷新：此前数据只在进页时刷新，无手动恢复手段。
-                    onRefresh: () async => widget.onRefresh?.call(),
-                    color: const Color(0xFFEB5F1B),
-                    // 按上层排好的顺序（已连接蓝牙 → 在线 WiFi → 未连接蓝牙 → 离线 WiFi，组内按添加时间，见 sortMyDevices）。
-                    child: ListView(
-                      controller: _scroll,
-                      padding: _inset.copyWith(top: 13, bottom: 24),
-                      physics: const AlwaysScrollableScrollPhysics(),
-                      children: _deviceCards(context),
                     ),
-                  ),
-          ),
-        ],
+                    _AddDeviceButton(onTap: widget.onAddDevice),
+                  ],
+                ),
+              ),
+            Expanded(
+              // 三分支互斥链（loading 优先）：加载中 → 失败重试 → 设备列表 / 空态。
+              // 失败且无本地数据时显示「加载失败 + 重试」——断网时不能误显示「暂无设备」。
+              child: widget.loading
+                  ? const PageLoading()
+                  : failed
+                  ? PageLoadError(
+                      onRetry: () => widget.onRefresh?.call(),
+                    )
+                  : RefreshIndicator(
+                      // 下拉刷新：此前数据只在进页时刷新，无手动恢复手段。
+                      onRefresh: () async => widget.onRefresh?.call(),
+                      color: const Color(0xFFEB5F1B),
+                      // 按上层排好的顺序（已连接蓝牙 → 在线 WiFi → 未连接蓝牙 → 离线 WiFi，组内按添加时间，见 sortMyDevices）。
+                      child: ListView(
+                        controller: _scroll,
+                        padding: _inset.copyWith(top: 13, bottom: 24),
+                        physics: const AlwaysScrollableScrollPhysics(),
+                        children: _deviceCards(context),
+                      ),
+                    ),
+            ),
+          ],
+        ),
       ),
     );
   }

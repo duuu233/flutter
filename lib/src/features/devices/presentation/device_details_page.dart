@@ -194,24 +194,26 @@ class _DeviceDetailsPageState extends State<DeviceDetailsPage> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
-    return FigmaScreen(
-      title: AppL10n.of(context).devDetailTitle,
-      nuiTitle: true,
-      bodyPadding: const EdgeInsets.symmetric(horizontal: 16),
-      body: AnimatedBuilder(
-        animation: state,
-        builder: (context, _) => DeviceDetailsBody(
-          state: state,
-          deviceId: widget.deviceId,
-          onEditName: () => _renameDevice(context),
-          onConnectToggle: () => _toggleConnection(context),
-          // 防重复点击（2026-11-04 同小程序 tapGuard，key projection）
-          onCast: () => TapGuard.run(this, 'projection', () => _startCast(context)),
-          onCarouselSettings: widget.onCarouselSettings,
-          onClearDevice: widget.onClearDevice,
-          onUnbindDevice: widget.onUnbindDevice,
-          onDeleteDevice: widget.onDeleteDevice,
-          onOtaUpgrade: widget.onOtaUpgrade,
+    return NuiDesignScale(
+      child: FigmaScreen(
+        title: AppL10n.of(context).devDetailTitle,
+        nuiTitle: true,
+        bodyPadding: const EdgeInsets.symmetric(horizontal: 16),
+        body: AnimatedBuilder(
+          animation: state,
+          builder: (context, _) => DeviceDetailsBody(
+            state: state,
+            deviceId: widget.deviceId,
+            onEditName: () => _renameDevice(context),
+            onConnectToggle: () => _toggleConnection(context),
+            // 防重复点击（2026-11-04 同小程序 tapGuard，key projection）
+            onCast: () => TapGuard.run(this, 'projection', () => _startCast(context)),
+            onCarouselSettings: widget.onCarouselSettings,
+            onClearDevice: widget.onClearDevice,
+            onUnbindDevice: widget.onUnbindDevice,
+            onDeleteDevice: widget.onDeleteDevice,
+            onOtaUpgrade: widget.onOtaUpgrade,
+          ),
         ),
       ),
     );
@@ -619,7 +621,7 @@ class DeviceDetailsBody extends StatelessWidget {
           ],
         ),
         // 「删除设备」是最重的破坏性操作（一键清空 + 断开连接 + 解除绑定，需已连接），放在页面最底部。
-        const SizedBox(height: 20),
+        const SizedBox(height: 47),
         DeleteDeviceText(label: l10n.devDeleteDevice, onTap: onDeleteDevice),
         const SizedBox(height: 24),
       ],
@@ -841,7 +843,7 @@ class _CarouselRow extends StatelessWidget {
       behavior: HitTestBehavior.opaque,
       onTap: onTap,
       child: Container(
-        constraints: const BoxConstraints(minHeight: 49),
+        constraints: const BoxConstraints(minHeight: 51),
         padding: const EdgeInsets.only(left: 11, right: 4),
         child: Row(
           children: [

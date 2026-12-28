@@ -421,7 +421,7 @@ class _WifiDeviceDetailPageState extends State<WifiDeviceDetailPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
-    return ListenableBuilder(
+    final content = ListenableBuilder(
       listenable: Listenable.merge([widget.state, WifiStatusStore.instance, WifiSlideshowStore.instance]),
       builder: (context, _) {
         final device = _device;
@@ -544,7 +544,7 @@ class _WifiDeviceDetailPageState extends State<WifiDeviceDetailPage> {
               _buildActions(l10n),
               // 删除设备（仅所有者）：页底独立入口，与蓝牙版同一个控件
               if (_isOwner) ...[
-                const SizedBox(height: 20),
+                const SizedBox(height: 47),
                 DeleteDeviceText(
                   label: l10n.devDeleteDevice,
                   onTap: () => startWifiDeleteFlow(context, widget.state, device),
@@ -556,6 +556,7 @@ class _WifiDeviceDetailPageState extends State<WifiDeviceDetailPage> {
         );
       },
     );
+    return NuiDesignScale(child: content);
   }
 }
 

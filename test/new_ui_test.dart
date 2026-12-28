@@ -92,6 +92,75 @@ void main() {
     expect(tester.takeException(), isNull);
   });
 
+  test('整页缩放比例：按 375 设计宽，窄屏缩、宽屏放，平板封顶，矮窗口不放大', () {
+    expect(NuiDesignScale.scaleFor(const Size(375, 812)), 1);
+    expect(NuiDesignScale.scaleFor(const Size(360, 800)), closeTo(0.96, 0.001));
+    expect(NuiDesignScale.scaleFor(const Size(412, 915)), closeTo(1.0987, 0.001));
+    expect(NuiDesignScale.scaleFor(const Size(800, 1280)), NuiDesignScale.maxScale);
+    expect(NuiDesignScale.scaleFor(const Size(844, 390)), 1);
+    expect(NuiDesignScale.scaleFor(Size.zero), 1);
+  });
+
+  testWidgets('整页缩放：页面按 375 排版，显示铺满屏宽，安全区一起换算，点击位置正确', (tester) async {
+    useSize(tester, const Size(412.5, 893.2));
+    late MediaQueryData media;
+    var tapped = 0;
+    await tester.pumpWidget(
+      app(
+        MediaQuery(
+          data: const MediaQueryData(
+            size: Size(412.5, 893.2),
+            devicePixelRatio: 2,
+            padding: EdgeInsets.only(top: 44),
+          ),
+          child: NuiDesignScale(
+            child: Builder(
+              builder: (context) {
+                media = MediaQuery.of(context);
+                return Align(
+                  alignment: Alignment.bottomRight,
+                  child: GestureDetector(
+                    behavior: HitTestBehavior.opaque,
+                    onTap: () => tapped++,
+                    child: const SizedBox(
+                      key: Key('box'),
+                      width: 100,
+                      height: 50,
+                    ),
+                  ),
+                );
+              },
+            ),
+          ),
+        ),
+      ),
+    );
+    expect(media.size.width, closeTo(375, 0.01));
+    expect(media.padding.top, closeTo(40, 0.01));
+    expect(media.devicePixelRatio, closeTo(2.2, 0.001));
+    final box = tester.getRect(find.byKey(const Key('box')));
+    expect(box.right, closeTo(412.5, 0.01));
+    expect(box.width, closeTo(110, 0.01));
+    await tester.tapAt(box.topLeft + const Offset(2, 2));
+    expect(tapped, 1);
+  });
+
+  test('有设计稿的页面都接入整页缩放', () {
+    for (final path in [
+      'lib/src/features/shell/presentation/shell_page.dart',
+      'lib/src/features/devices/presentation/my_devices_page.dart',
+      'lib/src/features/devices/presentation/device_details_page.dart',
+      'lib/src/features/wifi/presentation/wifi_device_detail_page.dart',
+      'lib/src/features/ai/presentation/ai_chat_page.dart',
+    ]) {
+      expect(
+        'NuiDesignScale('.allMatches(code(path)).length,
+        1,
+        reason: path,
+      );
+    }
+  });
+
   testWidgets('底栏：点未选中的一项才回调', (tester) async {
     final selected = <NuiTab>[];
     await tester.pumpWidget(

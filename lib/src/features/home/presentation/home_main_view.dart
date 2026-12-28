@@ -5,8 +5,8 @@ part of 'home_page.dart';
 /// 自上而下：标语区（标志、「呈现美好」、星宝、添加设备）→ 设备卡（已绑定为轮播 + 指示条，未绑定为绑定引导）
 /// → 2×2 入口宫格 → 底栏。底栏在滚动区外，「我的」入口始终可见。
 ///
-/// 纵向：各块高度固定，富余高度分给两处——顶部留白，以及设备卡与宫格之间的留白（指示条在其中居中），
-/// 宫格与底栏的距离固定。屏幕太矮装不下时整页滚动。
+/// 纵向：各块高度固定，富余高度先把三处留白（顶部、设备卡与宫格之间、宫格与底栏之间）一起撑到设计稿的值，
+/// 还有剩余再平分给前两处；指示条在设备卡与宫格之间居中。屏幕太矮装不下时整页滚动。
 class _HomeMainView extends StatelessWidget {
   const _HomeMainView({
     required this.activeDevice,
@@ -53,15 +53,36 @@ class _HomeMainView extends StatelessWidget {
   /// 点击底部「我的」Tab。
   final VoidCallback onOpenMine;
 
-  /// 设备卡与宫格之间的留白范围。
+  /// 设备卡与宫格之间的留白：最小、设计稿、最大。
   static const double _minCardGap = 20;
+  static const double _designCardGap = 58;
   static const double _maxCardGap = 100;
 
-  /// 顶部留白上限（小程序这里是微信胶囊那一行）。
+  /// 顶部留白：设计稿、最大。
+  static const double _designTopGap = 6;
   static const double _maxTopGap = 44;
 
-  /// 宫格到底栏。
-  static const double _gridToTab = 14;
+  /// 宫格到底栏：最小、设计稿。
+  static const double _minGridToTab = 14;
+  static const double _designGridToTab = 30;
+
+  /// 按富余高度 [spare] 分配三处留白。
+  static ({double top, double card, double tab}) _gapsFor(double spare) {
+    const toDesign =
+        _designTopGap +
+        (_designCardGap - _minCardGap) +
+        (_designGridToTab - _minGridToTab);
+    final t = math.min(1.0, spare / toDesign);
+    final rest = math.max(0.0, spare - toDesign) / 2;
+    return (
+      top: math.min(_maxTopGap, _designTopGap * t + rest),
+      card: math.min(
+        _maxCardGap,
+        _minCardGap + (_designCardGap - _minCardGap) * t + rest,
+      ),
+      tab: _minGridToTab + (_designGridToTab - _minGridToTab) * t,
+    );
+  }
 
   @override
   Widget build(BuildContext context) {
@@ -102,21 +123,17 @@ class _HomeMainView extends StatelessWidget {
                   _kDeviceCardShadowRoom +
                   _minCardGap +
                   _HomeEntryGrid.heightOf(entries.length) +
-                  _gridToTab;
+                  _minGridToTab;
               final spare = math.max(0.0, constraints.maxHeight - fixed);
-              final topGap = math.min(_maxTopGap, spare * 0.35);
-              final cardGap = math.min(
-                _maxCardGap,
-                _minCardGap + spare - topGap,
-              );
+              final gaps = _gapsFor(spare);
               return SingleChildScrollView(
                 child: Column(
                   children: [
-                    SizedBox(height: topGap),
+                    SizedBox(height: gaps.top),
                     _HomeHero(onAddDevice: onAddDevice),
-                    ..._deviceArea(cardGap),
+                    ..._deviceArea(gaps.card),
                     _HomeEntryGrid(entries: entries),
-                    const SizedBox(height: _gridToTab),
+                    SizedBox(height: gaps.tab),
                   ],
                 ),
               );
@@ -129,7 +146,6 @@ class _HomeMainView extends StatelessWidget {
           mineLabel: l10n.tabMine,
           onSelect: (_) => onOpenMine(),
         ),
-        const SizedBox(height: 8),
       ],
     );
   }

@@ -234,8 +234,8 @@ class FigmaTopBar extends StatelessWidget {
             Align(
               alignment: Alignment.centerLeft,
               child: Padding(
-                // 10 + (44-32)/2 = 16：命中区扩到 44，圆钮左缘仍落在 16。
-                padding: const EdgeInsets.only(left: 10),
+                // 5 + (44-29)/2 = 12.5：命中区扩到 44，圆钮左缘落在设计稿的 12.5。
+                padding: const EdgeInsets.only(left: 5),
                 child: FigmaBackButton(
                   onTap: onBack ?? () => Navigator.maybePop(context),
                 ),
@@ -263,7 +263,7 @@ class FigmaBackButton extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
-    // 圆钮 32，命中区扩到 44×44（无障碍最小触达），并补语义标签让读屏器可识别。
+    // 圆钮 29，命中区扩到 44×44（无障碍最小触达），并补语义标签让读屏器可识别。
     return Semantics(
       button: true,
       label: MaterialLocalizations.of(context).backButtonTooltip,

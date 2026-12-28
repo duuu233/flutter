@@ -6,6 +6,62 @@ import 'package:flutter/material.dart';
 /// 页面背景、卡片、分区标题、细箭头、返回键、底栏都在这里，页面不要各画一份。
 /// 小程序 rpx ÷ 2 = 这里的逻辑像素。
 
+/// 按设计稿宽度（375）等比缩放整页：页面里的尺寸直接写设计稿数值，更宽或更窄的手机整页一起放大缩小，
+/// 各部分比例与设计稿一致（作用同小程序的 rpx）。
+///
+/// 只包整页，不要嵌套。弹窗、底部弹层挂在根 Navigator 上，不受影响。
+/// 平板、折叠屏展开时最多放大到 [maxScale]，多出的宽度照常由页面自适应；横屏、分屏等矮窗口不放大。
+class NuiDesignScale extends StatelessWidget {
+  const NuiDesignScale({super.key, required this.child});
+
+  static const double designWidth = 375;
+  static const double minScale = 0.85;
+  static const double maxScale = 1.2;
+
+  /// 窗口矮于它时不放大，否则一屏能看到的内容太少。
+  static const double _minHeightToEnlarge = 600;
+
+  final Widget child;
+
+  static double scaleFor(Size size) {
+    if (size.isEmpty) {
+      return 1;
+    }
+    final scale = (size.width / designWidth).clamp(minScale, maxScale);
+    return scale > 1 && size.height < _minHeightToEnlarge ? 1 : scale;
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final media = MediaQuery.of(context);
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final size = constraints.biggest;
+        final scale = scaleFor(size);
+        // 页面拿到的是缩放前的坐标系，屏幕尺寸、安全区、键盘高度要一起换算；像素密度反向换算，图片按实际显示大小解码
+        return FittedBox(
+          fit: BoxFit.fill,
+          child: SizedBox(
+            width: size.width / scale,
+            height: size.height / scale,
+            child: MediaQuery(
+              data: media.copyWith(
+                size: media.size / scale,
+                devicePixelRatio: media.devicePixelRatio * scale,
+                padding: media.padding / scale,
+                viewPadding: media.viewPadding / scale,
+                viewInsets: media.viewInsets / scale,
+                systemGestureInsets: media.systemGestureInsets / scale,
+              ),
+              child: child,
+            ),
+          ),
+        );
+      },
+    );
+  }
+}
+
 /// 页面底色（飘带之下）。
 const Color kNuiPageColor = Color(0xFFFBFDFF);
 
@@ -357,7 +413,7 @@ class _ChevronPainter extends CustomPainter {
 class NuiBackCircle extends StatelessWidget {
   const NuiBackCircle({super.key});
 
-  static const double size = 32;
+  static const double size = 29;
 
   @override
   Widget build(BuildContext context) {
@@ -371,7 +427,7 @@ class NuiBackCircle extends StatelessWidget {
         boxShadow: kNuiShadow,
       ),
       child: const CustomPaint(
-        size: Size.square(13),
+        size: Size.square(14),
         painter: _BackArrowPainter(),
       ),
     );
@@ -420,6 +476,16 @@ class NuiTabBar extends StatelessWidget {
   });
 
   static const double height = 55;
+
+  /// 底栏下沿到屏幕底边的距离，给页面 [SafeArea.minimum] 用（要在 SafeArea 之外取）。
+  /// 设计稿约 30，全面屏的手势条就在这段里；三键导航栏较高、或屏幕较矮时，只在安全区上留 8。
+  static double bottomInset(BuildContext context) {
+    final safeBottom = MediaQuery.paddingOf(context).bottom;
+    if (safeBottom > 36 || MediaQuery.sizeOf(context).height < 700) {
+      return safeBottom + 8;
+    }
+    return safeBottom > 30 ? safeBottom : 30;
+  }
 
   final NuiTab active;
   final String homeLabel;
