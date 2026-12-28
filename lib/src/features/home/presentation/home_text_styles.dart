@@ -48,10 +48,10 @@ class _HomeTextStyles {
     height: 1.27,
   );
 
-  // 设计稿 14.8 / 700 / #111526
+  // .battery-row → 28rpx(=14) / 700 / #111526
   static const deviceBattery = TextStyle(
     color: Color(0xFF111526),
-    fontSize: 14.8,
+    fontSize: 14,
     fontWeight: FontWeight.w700,
     height: 1,
   );

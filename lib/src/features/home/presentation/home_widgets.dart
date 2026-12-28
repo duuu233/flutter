@@ -417,7 +417,7 @@ class _HomeCardFrame extends StatelessWidget {
   }
 }
 
-/// 卡内版式：左 159 定宽放图，浅橙竖线，右侧信息取剩余宽度、上下居中。
+/// 卡内版式：左 150 定宽放图，浅橙竖线，右侧信息取剩余宽度、上下居中。尺寸与小程序首页设备卡一致。
 ///
 /// 名称再长也挤不动左边的图（右侧省略）；系统字号调大、内容高过卡片时右侧整组等比缩小。
 class _HomeCardBody extends StatelessWidget {
@@ -430,7 +430,7 @@ class _HomeCardBody extends StatelessWidget {
   Widget build(BuildContext context) {
     return Row(
       children: [
-        SizedBox(width: 159, child: Center(child: image)),
+        SizedBox(width: 150, child: Center(child: image)),
         const SizedBox(
           width: 0.5,
           height: 55,
@@ -438,7 +438,7 @@ class _HomeCardBody extends StatelessWidget {
         ),
         Expanded(
           child: Padding(
-            padding: const EdgeInsets.fromLTRB(48, 8, 8, 8),
+            padding: const EdgeInsets.fromLTRB(28, 8, 12, 8),
             child: LayoutBuilder(
               builder: (context, constraints) => FittedBox(
                 fit: BoxFit.scaleDown,
