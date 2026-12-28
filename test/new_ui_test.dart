@@ -145,20 +145,48 @@ void main() {
     expect(tapped, 1);
   });
 
-  test('有设计稿的页面都接入整页缩放', () {
-    for (final path in [
-      'lib/src/features/shell/presentation/shell_page.dart',
-      'lib/src/features/devices/presentation/my_devices_page.dart',
-      'lib/src/features/devices/presentation/device_details_page.dart',
-      'lib/src/features/wifi/presentation/wifi_device_detail_page.dart',
-      'lib/src/features/ai/presentation/ai_chat_page.dart',
-    ]) {
-      expect(
-        'NuiDesignScale('.allMatches(code(path)).length,
-        1,
-        reason: path,
-      );
-    }
+  test('整页缩放只在 App 根部包一次，在 Navigator 之上；闪屏 LOGO 抵消缩放', () {
+    final users = [
+      for (final entity in Directory('lib').listSync(recursive: true))
+        if (entity is File &&
+            entity.path.endsWith('.dart') &&
+            !entity.path.endsWith('new_ui.dart') &&
+            code(entity.path).contains('NuiDesignScale('))
+          entity.path.replaceAll('\\', '/'),
+    ];
+    expect(users, ['lib/src/app/bolt_star_app.dart'], reason: '嵌套会重复缩放');
+    expect(
+      code('lib/src/features/shell/presentation/splash_page.dart'),
+      contains('_kSplashLogoWidth / NuiDesignScale.of(context)'),
+      reason: '与原生启动图同为 210dp',
+    );
+  });
+
+  testWidgets('整页缩放：弹窗也在缩放范围内', (tester) async {
+    useSize(tester, const Size(412.5, 893.2));
+    late BuildContext page;
+    await tester.pumpWidget(
+      MaterialApp(
+        builder: (context, child) => NuiDesignScale(child: child!),
+        home: Builder(
+          builder: (context) {
+            page = context;
+            return const SizedBox.expand();
+          },
+        ),
+      ),
+    );
+    expect(NuiDesignScale.of(page), closeTo(1.1, 0.001));
+    showDialog<void>(
+      context: page,
+      builder: (_) => const Center(
+        child: SizedBox(key: Key('dialog'), width: 200, height: 100),
+      ),
+    );
+    await tester.pumpAndSettle();
+    final rect = tester.getRect(find.byKey(const Key('dialog')));
+    expect(rect.width, closeTo(220, 0.01));
+    expect(rect.center.dx, closeTo(412.5 / 2, 0.01));
   });
 
   testWidgets('底栏：点未选中的一项才回调', (tester) async {

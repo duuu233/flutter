@@ -83,7 +83,8 @@ class _SplashPageState extends State<SplashPage>
               children: [
                 Image.asset(
                   'assets/images/logo.png',
-                  width: _kSplashLogoWidth,
+                  // 原生启动图不缩放，这里除掉全局缩放，交接时 LOGO 才不会变大小
+                  width: _kSplashLogoWidth / NuiDesignScale.of(context),
                   fit: BoxFit.contain,
                 ),
                 // axisAlignment: -1 ⇒ 贴着顶边往下长，配合外层 Center

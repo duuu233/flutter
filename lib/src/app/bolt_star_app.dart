@@ -539,21 +539,24 @@ class _BoltStarAppState extends State<BoltStarApp> with WidgetsBindingObserver {
           systemNavigationBarColor: Colors.white,
           systemNavigationBarDividerColor: const Color(0xFFE5DED4),
         ),
-        child: MediaQuery.withClampedTextScaling(
-          maxScaleFactor: 1.3,
-          // 全局「点空白处收起键盘」：置于 Navigator 之上，覆盖所有页面（含对话框/弹层）。
-          // 手势竞技场里可交互组件（按钮/输入框/列表项）总是赢家，只有无人认领的
-          // 空白点击才会落到这层 onTap —— 不会拦截或延迟任何现有交互。
-          // 联调日志浮窗（2026-11-12，同小程序 components/debug-log）：左下角「日志 N」，开关见 DebugLog.enabled
-          child: DebugLogOverlay(
-            child: GestureDetector(
-              behavior: HitTestBehavior.translucent,
-              onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
-              child: AnimatedBuilder(
-                animation: _state,
-                builder: (context, _) => AppLocalizationsScope(
-                  language: _state.language,
-                  child: child ?? const SizedBox.shrink(),
+        // 整个 App 按 375 设计宽等比缩放（2026-12-28）：页面、弹窗、底部弹层、吐司都在里面，只在这里包一次
+        child: NuiDesignScale(
+          child: MediaQuery.withClampedTextScaling(
+            maxScaleFactor: 1.3,
+            // 全局「点空白处收起键盘」：置于 Navigator 之上，覆盖所有页面（含对话框/弹层）。
+            // 手势竞技场里可交互组件（按钮/输入框/列表项）总是赢家，只有无人认领的
+            // 空白点击才会落到这层 onTap —— 不会拦截或延迟任何现有交互。
+            // 联调日志浮窗（2026-11-12，同小程序 components/debug-log）：左下角「日志 N」，开关见 DebugLog.enabled
+            child: DebugLogOverlay(
+              child: GestureDetector(
+                behavior: HitTestBehavior.translucent,
+                onTap: () => FocusManager.instance.primaryFocus?.unfocus(),
+                child: AnimatedBuilder(
+                  animation: _state,
+                  builder: (context, _) => AppLocalizationsScope(
+                    language: _state.language,
+                    child: child ?? const SizedBox.shrink(),
+                  ),
                 ),
               ),
             ),

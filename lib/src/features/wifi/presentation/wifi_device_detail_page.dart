@@ -421,7 +421,7 @@ class _WifiDeviceDetailPageState extends State<WifiDeviceDetailPage> {
   @override
   Widget build(BuildContext context) {
     final l10n = AppL10n.of(context);
-    final content = ListenableBuilder(
+    return ListenableBuilder(
       listenable: Listenable.merge([widget.state, WifiStatusStore.instance, WifiSlideshowStore.instance]),
       builder: (context, _) {
         final device = _device;
@@ -556,7 +556,6 @@ class _WifiDeviceDetailPageState extends State<WifiDeviceDetailPage> {
         );
       },
     );
-    return NuiDesignScale(child: content);
   }
 }
 

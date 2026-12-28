@@ -6,10 +6,10 @@ import 'package:flutter/material.dart';
 /// 页面背景、卡片、分区标题、细箭头、返回键、底栏都在这里，页面不要各画一份。
 /// 小程序 rpx ÷ 2 = 这里的逻辑像素。
 
-/// 按设计稿宽度（375）等比缩放整页：页面里的尺寸直接写设计稿数值，更宽或更窄的手机整页一起放大缩小，
+/// 按设计稿宽度（375）等比缩放整个 App：页面里的尺寸直接写设计稿数值，更宽或更窄的手机一起放大缩小，
 /// 各部分比例与设计稿一致（作用同小程序的 rpx）。
 ///
-/// 只包整页，不要嵌套。弹窗、底部弹层挂在根 Navigator 上，不受影响。
+/// 只在 `MaterialApp.builder` 里包一次（在 Navigator 之上），页面、弹窗、底部弹层、吐司都生效；页面不要再包。
 /// 平板、折叠屏展开时最多放大到 [maxScale]，多出的宽度照常由页面自适应；横屏、分屏等矮窗口不放大。
 class NuiDesignScale extends StatelessWidget {
   const NuiDesignScale({super.key, required this.child});
@@ -22,6 +22,11 @@ class NuiDesignScale extends StatelessWidget {
   static const double _minHeightToEnlarge = 600;
 
   final Widget child;
+
+  /// 当前缩放比例。只有要与系统原生界面逐点对齐时才用（如闪屏 LOGO），普通尺寸不要自己乘除。
+  static double of(BuildContext context) =>
+      MediaQuery.devicePixelRatioOf(context) /
+      View.of(context).devicePixelRatio;
 
   static double scaleFor(Size size) {
     if (size.isEmpty) {

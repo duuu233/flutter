@@ -2541,24 +2541,22 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
-    return NuiDesignScale(
-      child: FigmaScreen(
-        // 顶部导航自绘（返回 + 历史入口 + 会话标题 + Token 胶囊），所以不给 FigmaScreen 传 title。
-        scrollable: false,
-        bodyPadding: EdgeInsets.zero,
-        body: Column(
-          children: [
-            _buildHeader(),
-            if (_banned) _buildBannedBar(),
-            Expanded(child: _buildMessages()),
-            if (_sending) _buildStopPill(),
-            // 两个浮层放在消息区与输入卡之间：视觉上就是「浮在输入卡上方」，而聊天区是 Expanded，
-            // 弹出时只是被压短一点，输入卡本身纹丝不动（小程序那边靠 absolute 定位达到同样效果）。
-            if (_showOrientationPicker) _buildOrientationPopover(),
-            if (_showStylePicker) _buildStylePopover(),
-            _buildInputArea(),
-          ],
-        ),
+    return FigmaScreen(
+      // 顶部导航自绘（返回 + 历史入口 + 会话标题 + Token 胶囊），所以不给 FigmaScreen 传 title。
+      scrollable: false,
+      bodyPadding: EdgeInsets.zero,
+      body: Column(
+        children: [
+          _buildHeader(),
+          if (_banned) _buildBannedBar(),
+          Expanded(child: _buildMessages()),
+          if (_sending) _buildStopPill(),
+          // 两个浮层放在消息区与输入卡之间：视觉上就是「浮在输入卡上方」，而聊天区是 Expanded，
+          // 弹出时只是被压短一点，输入卡本身纹丝不动（小程序那边靠 absolute 定位达到同样效果）。
+          if (_showOrientationPicker) _buildOrientationPopover(),
+          if (_showStylePicker) _buildStylePopover(),
+          _buildInputArea(),
+        ],
       ),
     );
   }

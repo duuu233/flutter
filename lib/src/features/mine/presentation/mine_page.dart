@@ -9,7 +9,7 @@ import '../../star/star_coin_api.dart';
 
 /// 「我的」页：对照微信小程序 `photo-album/pages/mine` 精准还原。
 ///
-/// 尺寸取设计稿（375 宽）的数值，整页由 `NuiDesignScale` 按屏宽等比缩放。
+/// 尺寸取设计稿（375 宽）的数值，由全局的 `NuiDesignScale` 按屏宽等比缩放。
 /// 资料卡左右边距 18，与首页设备卡、宫格一致；下面的卡片按设计稿再收一点。
 class MinePage extends StatefulWidget {
   const MinePage({super.key, required this.state, required this.onOpenHome});

@@ -1,6 +1,5 @@
 import 'package:flutter/material.dart';
 
-import '../../../shared/widgets/new_ui.dart';
 import '../../../state.dart';
 import '../../home/presentation/home_page.dart';
 import '../../mine/presentation/mine_page.dart';
@@ -31,23 +30,15 @@ class AppShell extends StatelessWidget {
           onIndexChanged(0);
         }
       },
-      child: NuiDesignScale(
-        child: currentIndex == 1
-            ? Scaffold(
-                backgroundColor: Colors.white,
-                body: MinePage(
-                  state: state,
-                  onOpenHome: () => onIndexChanged(0),
-                ),
-              )
-            : Scaffold(
-                backgroundColor: Colors.white,
-                body: HomePage(
-                  state: state,
-                  onOpenMine: () => onIndexChanged(1),
-                ),
-              ),
-      ),
+      child: currentIndex == 1
+          ? Scaffold(
+              backgroundColor: Colors.white,
+              body: MinePage(state: state, onOpenHome: () => onIndexChanged(0)),
+            )
+          : Scaffold(
+              backgroundColor: Colors.white,
+              body: HomePage(state: state, onOpenMine: () => onIndexChanged(1)),
+            ),
     );
   }
 }

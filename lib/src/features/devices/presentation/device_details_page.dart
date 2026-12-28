@@ -194,26 +194,24 @@ class _DeviceDetailsPageState extends State<DeviceDetailsPage> with RouteAware {
 
   @override
   Widget build(BuildContext context) {
-    return NuiDesignScale(
-      child: FigmaScreen(
-        title: AppL10n.of(context).devDetailTitle,
-        nuiTitle: true,
-        bodyPadding: const EdgeInsets.symmetric(horizontal: 16),
-        body: AnimatedBuilder(
-          animation: state,
-          builder: (context, _) => DeviceDetailsBody(
-            state: state,
-            deviceId: widget.deviceId,
-            onEditName: () => _renameDevice(context),
-            onConnectToggle: () => _toggleConnection(context),
-            // 防重复点击（2026-11-04 同小程序 tapGuard，key projection）
-            onCast: () => TapGuard.run(this, 'projection', () => _startCast(context)),
-            onCarouselSettings: widget.onCarouselSettings,
-            onClearDevice: widget.onClearDevice,
-            onUnbindDevice: widget.onUnbindDevice,
-            onDeleteDevice: widget.onDeleteDevice,
-            onOtaUpgrade: widget.onOtaUpgrade,
-          ),
+    return FigmaScreen(
+      title: AppL10n.of(context).devDetailTitle,
+      nuiTitle: true,
+      bodyPadding: const EdgeInsets.symmetric(horizontal: 16),
+      body: AnimatedBuilder(
+        animation: state,
+        builder: (context, _) => DeviceDetailsBody(
+          state: state,
+          deviceId: widget.deviceId,
+          onEditName: () => _renameDevice(context),
+          onConnectToggle: () => _toggleConnection(context),
+          // 防重复点击（2026-11-04 同小程序 tapGuard，key projection）
+          onCast: () => TapGuard.run(this, 'projection', () => _startCast(context)),
+          onCarouselSettings: widget.onCarouselSettings,
+          onClearDevice: widget.onClearDevice,
+          onUnbindDevice: widget.onUnbindDevice,
+          onDeleteDevice: widget.onDeleteDevice,
+          onOtaUpgrade: widget.onOtaUpgrade,
         ),
       ),
     );
