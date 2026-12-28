@@ -245,7 +245,8 @@ class FigmaTopBar extends StatelessWidget {
             Align(
               alignment: Alignment.centerRight,
               child: Padding(
-                padding: const EdgeInsets.only(right: 16),
+                // 32 的图标按钮中心离右边 27，与左侧返回键中心到左边的距离相同
+                padding: const EdgeInsets.only(right: 11),
                 child: trailing,
               ),
             ),

@@ -649,7 +649,7 @@ class _SummaryCard extends StatelessWidget {
     final battery = batteryAsset;
     return NuiCard(
       radius: NuiCard.smallRadius,
-      padding: const EdgeInsets.fromLTRB(22, 8, 20, 12),
+      padding: const EdgeInsets.fromLTRB(22, 5, 20, 5),
       child: Row(
         children: [
           Image.asset(
@@ -742,6 +742,9 @@ class _SummaryCard extends StatelessWidget {
                     ],
                   ],
                 ),
+                // 名称行为了编辑按钮的点击区有 40 高，文字上方多出约 11；
+                // 下方补同样的高度，整组文字才和左边设备图一起上下居中
+                const SizedBox(height: 11),
               ],
             ),
           ),

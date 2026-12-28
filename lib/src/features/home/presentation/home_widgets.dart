@@ -114,12 +114,18 @@ String _batteryIconAsset(int level) {
 // 标语区：BoltStar 标志 + 「呈现美好」，右侧星宝与添加设备按钮。
 // -----------------------------------------------------------------------------
 
-/// 标语区。高度 [height] 固定，标志与标语在里面上下居中；设备卡上方不再另写间距，要整段移动就改这个高度。
+/// 标语区：标志与标语、星宝、添加按钮在同一条横向中线上，整段在状态栏与设备卡之间上下居中。
+///
+/// 小程序这里要避开右上角的微信胶囊，星宝和添加按钮是往上错开的；App 没有胶囊，不要照抄那组偏移。
 class _HomeHero extends StatelessWidget {
-  const _HomeHero({required this.onAddDevice});
+  const _HomeHero({required this.height, required this.onAddDevice});
 
-  static const double height = 110.5;
+  static const double minHeight = 110.5;
 
+  /// 设备卡上方还有一截投影留白，内容区上边让出同样的高度，看上去才是真居中。
+  static const double _top = _kDeviceCardShadowRoom;
+
+  final double height;
   final VoidCallback onAddDevice;
 
   @override
@@ -127,12 +133,11 @@ class _HomeHero extends StatelessWidget {
     return SizedBox(
       height: height,
       child: Stack(
-        clipBehavior: Clip.none,
         children: [
           // 右边让出星宝与添加按钮；英文 / 日文标语更长，放不下时整组等比缩小
           Positioned(
             left: 28,
-            top: 6,
+            top: _top,
             right: 164,
             bottom: 0,
             child: FittedBox(
@@ -163,20 +168,29 @@ class _HomeHero extends StatelessWidget {
             ),
           ),
           Positioned(
-            top: 5,
+            top: _top,
             right: 80,
-            child: Image.asset(
-              'assets/images/home-mascot.png',
-              width: 74,
-              height: 74,
-              fit: BoxFit.contain,
-              excludeFromSemantics: true,
+            bottom: 0,
+            child: Center(
+              widthFactor: 1,
+              child: Image.asset(
+                'assets/images/home-mascot.png',
+                width: 74,
+                height: 74,
+                fit: BoxFit.contain,
+                excludeFromSemantics: true,
+              ),
             ),
           ),
           Positioned(
-            top: 0,
-            right: 11.5,
-            child: _HomeAddButton(onTap: onAddDevice),
+            top: _top,
+            // 热区 44、图标 24：图标右缘落在 18，与下面卡片的右缘对齐
+            right: _kHomeInset - 10,
+            bottom: 0,
+            child: Center(
+              widthFactor: 1,
+              child: _HomeAddButton(onTap: onAddDevice),
+            ),
           ),
         ],
       ),

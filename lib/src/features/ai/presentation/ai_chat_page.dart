@@ -2612,14 +2612,15 @@ class _AiChatPageState extends State<AiChatPage> with RouteAware {
             Align(
               alignment: Alignment.centerLeft,
               child: Padding(
-                padding: const EdgeInsets.only(left: 10.5),
+                // 与 FigmaTopBar 的返回键同一位置
+                padding: const EdgeInsets.only(left: 5),
                 child: FigmaBackButton(onTap: () => Navigator.maybePop(context)),
               ),
             ),
             Align(
               alignment: Alignment.centerRight,
               child: Padding(
-                padding: const EdgeInsets.only(right: 10.5),
+                padding: const EdgeInsets.only(right: 5),
                 child: _buildHistoryButton(),
               ),
             ),

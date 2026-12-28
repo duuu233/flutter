@@ -5,7 +5,7 @@ part of 'home_page.dart';
 /// 自上而下：标语区（标志、「呈现美好」、星宝、添加设备）→ 设备卡（已绑定为轮播 + 指示条，未绑定为绑定引导）
 /// → 2×2 入口宫格 → 底栏。底栏在滚动区外，「我的」入口始终可见。
 ///
-/// 纵向：各块高度固定，富余高度先把三处留白（顶部、设备卡与宫格之间、宫格与底栏之间）一起撑到设计稿的值，
+/// 纵向：各块高度固定，富余高度先把三处留白（标语区、设备卡与宫格之间、宫格与底栏之间）一起撑到设计稿的值，
 /// 还有剩余再平分给前两处；指示条在设备卡与宫格之间居中。屏幕太矮装不下时整页滚动。
 class _HomeMainView extends StatelessWidget {
   const _HomeMainView({
@@ -58,7 +58,7 @@ class _HomeMainView extends StatelessWidget {
   static const double _designCardGap = 58;
   static const double _maxCardGap = 100;
 
-  /// 顶部留白：设计稿、最大。
+  /// 标语区在最小高度之外多出的留白（内容始终在里面上下居中）：设计稿、最大。
   static const double _designTopGap = 6;
   static const double _maxTopGap = 44;
 
@@ -118,7 +118,7 @@ class _HomeMainView extends StatelessWidget {
           child: LayoutBuilder(
             builder: (context, constraints) {
               final fixed =
-                  _HomeHero.height +
+                  _HomeHero.minHeight +
                   _kDeviceAreaHeight -
                   _kDeviceCardShadowRoom +
                   _minCardGap +
@@ -129,8 +129,10 @@ class _HomeMainView extends StatelessWidget {
               return SingleChildScrollView(
                 child: Column(
                   children: [
-                    SizedBox(height: gaps.top),
-                    _HomeHero(onAddDevice: onAddDevice),
+                    _HomeHero(
+                      height: _HomeHero.minHeight + gaps.top,
+                      onAddDevice: onAddDevice,
+                    ),
                     ..._deviceArea(gaps.card),
                     _HomeEntryGrid(entries: entries),
                     SizedBox(height: gaps.tab),

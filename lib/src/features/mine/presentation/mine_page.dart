@@ -10,7 +10,7 @@ import '../../star/star_coin_api.dart';
 /// 「我的」页：对照微信小程序 `photo-album/pages/mine` 精准还原。
 ///
 /// 尺寸取设计稿（375 宽）的数值，由全局的 `NuiDesignScale` 按屏宽等比缩放。
-/// 资料卡左右边距 18，与首页设备卡、宫格一致；下面的卡片按设计稿再收一点。
+/// 所有卡片与分区标题左右边距都是 18，与首页设备卡、宫格同一条线。
 class MinePage extends StatefulWidget {
   const MinePage({super.key, required this.state, required this.onOpenHome});
 
@@ -23,12 +23,6 @@ class MinePage extends StatefulWidget {
 
 class _MinePageState extends State<MinePage> with RouteAware {
   static const _inset = EdgeInsets.symmetric(horizontal: 18);
-
-  /// 「我的设备 / 我的上传」两张卡。
-  static const _cardInset = EdgeInsets.symmetric(horizontal: 22);
-
-  /// 「服务与帮助」标题与三行。
-  static const _rowInset = EdgeInsets.symmetric(horizontal: 23);
 
   @override
   void initState() {
@@ -143,14 +137,19 @@ class _MinePageState extends State<MinePage> with RouteAware {
                           crossAxisAlignment: CrossAxisAlignment.stretch,
                           children: [
                             // 顶部居中标题（page-nav title="我的"）。
-                            const SizedBox(height: 12),
-                            Text(
-                              AppL10n.of(context).tabMine,
-                              key: const Key('mine-page-title'),
-                              textAlign: TextAlign.center,
-                              style: _MineTextStyles.navTitle,
+                            // 高度与二级页顶栏（FigmaTopBar）一致，切换页面时标题不上下跳。
+                            SizedBox(
+                              height: 56,
+                              child: Center(
+                                child: Text(
+                                  AppL10n.of(context).tabMine,
+                                  key: const Key('mine-page-title'),
+                                  textAlign: TextAlign.center,
+                                  style: _MineTextStyles.navTitle,
+                                ),
+                              ),
                             ),
-                            const SizedBox(height: 46),
+                            const SizedBox(height: 22),
                             Padding(
                               padding: _inset,
                               child: _ProfileCard(
@@ -175,7 +174,7 @@ class _MinePageState extends State<MinePage> with RouteAware {
                             // space-evenly，两卡时中间会空出一大块），中缝 21rpx≈10.5，
                             // 与小程序 `.quick-grid { gap: 21rpx } .quick-card { flex: 1 1 0 }` 同口径。
                             Padding(
-                              padding: _cardInset,
+                              padding: _inset,
                               child: Row(
                                 children: [
                                   Expanded(
@@ -226,7 +225,7 @@ class _MinePageState extends State<MinePage> with RouteAware {
                             // 服务与帮助：margin-top 86rpx(=43)。
                             const SizedBox(height: 43),
                             Padding(
-                              padding: _rowInset,
+                              padding: _inset,
                               child: Align(
                                 alignment: Alignment.centerLeft,
                                 child: Text(
@@ -248,7 +247,7 @@ class _MinePageState extends State<MinePage> with RouteAware {
                             // 「操作指南」上面会多出一段空当。
                             if (!StarPayType.moduleHiddenOnThisApp) ...<Widget>[
                               Padding(
-                                padding: _rowInset,
+                                padding: _inset,
                                 child: _ServiceRow(
                                   iconAsset: 'assets/images/token-coin.png',
                                   iconSize: const Size(45, 32),
@@ -268,7 +267,7 @@ class _MinePageState extends State<MinePage> with RouteAware {
                               const SizedBox(height: 12),
                             ],
                             Padding(
-                              padding: _rowInset,
+                              padding: _inset,
                               child: _ServiceRow(
                                 iconAsset: 'assets/images/mine-icon05.png',
                                 fallbackIcon: Icons.menu_book_outlined,
@@ -282,7 +281,7 @@ class _MinePageState extends State<MinePage> with RouteAware {
                             ),
                             const SizedBox(height: 12),
                             Padding(
-                              padding: _rowInset,
+                              padding: _inset,
                               // App 有新版本时亮红点（2026-11-14）：随版本检查结果刷新
                               child: ListenableBuilder(
                                 listenable: widget.state,

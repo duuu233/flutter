@@ -628,8 +628,8 @@ class WifiActionBar extends StatelessWidget {
           action(
             icon: Image.asset(
               'assets/images/screen-casting-icon01.png',
-              width: 20,
-              height: 20,
+              width: 17,
+              height: 17,
               errorBuilder: (context, error, stackTrace) =>
                   const Icon(Icons.cast_rounded, size: 16, color: Color(0xFFEB5F1B)),
             ),

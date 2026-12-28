@@ -654,7 +654,7 @@ class _DeviceCardFrame extends StatelessWidget {
             onTap: onOpenDetail,
             child: Container(
               constraints: const BoxConstraints(minHeight: 102),
-              padding: const EdgeInsets.fromLTRB(25, 6, 18, 10),
+              padding: const EdgeInsets.fromLTRB(25, 4, 18, 4),
               child: Row(
                 children: [
                   // 设备图与首页同口径（见 DeviceThumb），不区分连接状态；透明底线稿，不加底色容器
@@ -697,6 +697,9 @@ class _DeviceCardFrame extends StatelessWidget {
                         _SizeIdLine(device: device),
                         const SizedBox(height: 6),
                         Row(children: status),
+                        // 名称行为了编辑按钮的点击区有 40 高，文字上方多出约 10；
+                        // 下方补同样的高度，整组文字才和左边设备图一起上下居中
+                        const SizedBox(height: 10),
                       ],
                     ),
                   ),
@@ -891,13 +894,17 @@ class _WifiDeviceCard extends StatelessWidget {
           _CardBattery(label: '$battery%'),
         ],
       ],
-      actions: WifiActionBar(
-        castLabel: l10n.devCast,
-        slideshowLabel: l10n.wifiSlideshowSettings,
-        onCast: onCast,
-        onSlideshow: onSlideshow,
-        // 轮播中标记只在 running 且设备在线时显示（2026-11-05，同小程序）
-        slideshowOn: device.wifiSlideshowOn && online,
+      // 与蓝牙版卡片等高
+      actions: SizedBox(
+        height: 43,
+        child: WifiActionBar(
+          castLabel: l10n.devCast,
+          slideshowLabel: l10n.wifiSlideshowSettings,
+          onCast: onCast,
+          onSlideshow: onSlideshow,
+          // 轮播中标记只在 running 且设备在线时显示（2026-11-05，同小程序）
+          slideshowOn: device.wifiSlideshowOn && online,
+        ),
       ),
     );
   }

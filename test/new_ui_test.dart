@@ -189,6 +189,64 @@ void main() {
     expect(rect.center.dx, closeTo(412.5 / 2, 0.01));
   });
 
+  testWidgets('顶栏：返回键与右侧按钮左右对称，标题居中', (tester) async {
+    useSize(tester, const Size(375, 812));
+    await tester.pumpWidget(
+      app(
+        const Scaffold(
+          body: FigmaTopBar(
+            title: '标题',
+            trailing: SizedBox(key: Key('trailing'), width: 32, height: 32),
+          ),
+        ),
+      ),
+    );
+    final back = tester.getCenter(find.byType(NuiBackCircle));
+    final trailing = tester.getCenter(find.byKey(const Key('trailing')));
+    expect(back.dx, closeTo(375 - trailing.dx, 0.1));
+    expect(back.dy, closeTo(trailing.dy, 0.1));
+    expect(tester.getCenter(find.text('标题')).dx, closeTo(187.5, 0.1));
+  });
+
+  testWidgets('我的设备卡片：文字整组与设备图一起上下居中，两种卡片等高', (tester) async {
+    useSize(tester, const Size(375, 812));
+    await tester.pumpWidget(
+      app(
+        MyDevicesPage(
+          devices: [
+            MyDeviceOverview(
+              id: '1',
+              name: '蓝牙相框',
+              connected: false,
+              battery: '',
+            ),
+            MyDeviceOverview(
+              id: '2',
+              name: 'WiFi',
+              connected: false,
+              battery: '',
+              wifi: true,
+              wifiStatus: const WifiDeviceStatus(WifiOnlineStatus.online),
+            ),
+          ],
+        ),
+      ),
+    );
+    final cards = find.byType(NuiCard);
+    final card = tester.getRect(cards.first);
+    expect(tester.getRect(cards.at(1)).height, closeTo(card.height, 0.1));
+    const upper = 102.0;
+    final name = tester.getRect(find.text('蓝牙相框'));
+    final status = tester.getRect(
+      find.text(const AppL10n(AppLanguage.zh).devDisconnected),
+    );
+    final image = tester.getRect(
+      find.descendant(of: cards.first, matching: find.byType(Image)).first,
+    );
+    expect(image.center.dy - card.top, closeTo(upper / 2, 1));
+    expect((name.top + status.bottom) / 2, closeTo(image.center.dy, 1.5));
+  });
+
   testWidgets('底栏：点未选中的一项才回调', (tester) async {
     final selected = <NuiTab>[];
     await tester.pumpWidget(
