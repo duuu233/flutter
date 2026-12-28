@@ -115,7 +115,8 @@ class _MinePageState extends State<MinePage> with RouteAware {
       children: [
         const NuiPageBackground(),
         SafeArea(
-          minimum: EdgeInsets.only(bottom: NuiTabBar.bottomInset(context)),
+          // 底栏要压进手势条那段安全区，底部距离在下面单独留
+          bottom: false,
           // 竖向结构与首页 [_HomeMainView] 一致：
           //   Expanded(滚动区) + 底部 Tab 栏（固定，永远在视口内）。
           // 2026-08-19 修：原来整页（含底栏）都塞在同一个 SingleChildScrollView 里，
@@ -314,6 +315,7 @@ class _MinePageState extends State<MinePage> with RouteAware {
                 mineLabel: AppL10n.of(context).tabMine,
                 onSelect: (_) => onOpenHome(),
               ),
+              SizedBox(height: NuiTabBar.bottomInset(context)),
             ],
           ),
         ),

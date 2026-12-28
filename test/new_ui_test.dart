@@ -247,6 +247,32 @@ void main() {
     expect((name.top + status.bottom) / 2, closeTo(image.center.dy, 1.5));
   });
 
+  testWidgets('底栏到屏幕底边：全面屏固定 20，三键导航和矮屏在安全区上留 8', (tester) async {
+    Future<double> inset(Size size, double safeBottom) async {
+      late double value;
+      await tester.pumpWidget(
+        MediaQuery(
+          data: MediaQueryData(
+            size: size,
+            padding: EdgeInsets.only(bottom: safeBottom),
+          ),
+          child: Builder(
+            builder: (context) {
+              value = NuiTabBar.bottomInset(context);
+              return const SizedBox.shrink();
+            },
+          ),
+        ),
+      );
+      return value;
+    }
+
+    expect(await inset(const Size(375, 812), 34), 20);
+    expect(await inset(const Size(375, 833), 0), 20);
+    expect(await inset(const Size(375, 833), 48), 56);
+    expect(await inset(const Size(375, 667), 0), 8);
+  });
+
   testWidgets('底栏：点未选中的一项才回调', (tester) async {
     final selected = <NuiTab>[];
     await tester.pumpWidget(

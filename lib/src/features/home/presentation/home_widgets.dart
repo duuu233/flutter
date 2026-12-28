@@ -114,9 +114,8 @@ String _batteryIconAsset(int level) {
 // 标语区：BoltStar 标志 + 「呈现美好」，右侧星宝与添加设备按钮。
 // -----------------------------------------------------------------------------
 
-/// 标语区：标志与标语、星宝、添加按钮在同一条横向中线上，整段在状态栏与设备卡之间上下居中。
-///
-/// 小程序这里要避开右上角的微信胶囊，星宝和添加按钮是往上错开的；App 没有胶囊，不要照抄那组偏移。
+/// 标语区：标志与标语左对齐，和星宝在同一条横向中线上，整段在状态栏与设备卡之间上下居中；
+/// 添加按钮单独放在右上角（2026-12-28 产品要求），不和标志对齐。
 class _HomeHero extends StatelessWidget {
   const _HomeHero({required this.height, required this.onAddDevice});
 
@@ -145,17 +144,21 @@ class _HomeHero extends StatelessWidget {
               alignment: Alignment.centerLeft,
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   Image.asset(
                     'assets/images/logo.png',
                     width: 99,
                     height: 20,
                     fit: BoxFit.contain,
+                    // 图比框略窄，不靠左的话左边会空出约 2
+                    alignment: Alignment.centerLeft,
                     semanticLabel: 'BoltStar',
                   ),
                   const SizedBox(height: 12),
-                  Padding(
-                    padding: const EdgeInsets.only(left: 3.5),
+                  // 字形左侧自带约 1 的空白，左移后笔画才与标志左缘对齐
+                  Transform.translate(
+                    offset: const Offset(-1, 0),
                     child: Text(
                       AppL10n.of(context).splashSlogan,
                       key: const Key('home-title'),
@@ -183,14 +186,10 @@ class _HomeHero extends StatelessWidget {
             ),
           ),
           Positioned(
-            top: _top,
+            top: 0,
             // 热区 44、图标 24：图标右缘落在 18，与下面卡片的右缘对齐
             right: _kHomeInset - 10,
-            bottom: 0,
-            child: Center(
-              widthFactor: 1,
-              child: _HomeAddButton(onTap: onAddDevice),
-            ),
+            child: _HomeAddButton(onTap: onAddDevice),
           ),
         ],
       ),

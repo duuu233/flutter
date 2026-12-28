@@ -5,7 +5,7 @@ part of 'home_page.dart';
 /// 自上而下：标语区（标志、「呈现美好」、星宝、添加设备）→ 设备卡（已绑定为轮播 + 指示条，未绑定为绑定引导）
 /// → 2×2 入口宫格 → 底栏。底栏在滚动区外，「我的」入口始终可见。
 ///
-/// 纵向：各块高度固定，富余高度先把三处留白（标语区、设备卡与宫格之间、宫格与底栏之间）一起撑到设计稿的值，
+/// 纵向：各块高度固定，富余高度先把三处留白（标语区、设备卡与宫格之间、宫格与底栏之间）一起撑到标准值，
 /// 还有剩余再平分给前两处；指示条在设备卡与宫格之间居中。屏幕太矮装不下时整页滚动。
 class _HomeMainView extends StatelessWidget {
   const _HomeMainView({
@@ -53,34 +53,36 @@ class _HomeMainView extends StatelessWidget {
   /// 点击底部「我的」Tab。
   final VoidCallback onOpenMine;
 
-  /// 设备卡与宫格之间的留白：最小、设计稿、最大。
+  // 2026-12-28 产品要求设备卡、宫格和底栏整体下移一点：标语区加高，宫格到底栏由设计稿的 30 收到 24。
+
+  /// 设备卡与宫格之间的留白：最小、标准（设计稿）、最大。
   static const double _minCardGap = 20;
-  static const double _designCardGap = 58;
+  static const double _normalCardGap = 58;
   static const double _maxCardGap = 100;
 
-  /// 标语区在最小高度之外多出的留白（内容始终在里面上下居中）：设计稿、最大。
-  static const double _designTopGap = 6;
-  static const double _maxTopGap = 44;
+  /// 标语区在最小高度之外多出的留白（内容始终在里面上下居中）：标准、最大。
+  static const double _normalTopGap = 24;
+  static const double _maxTopGap = 60;
 
-  /// 宫格到底栏：最小、设计稿。
+  /// 宫格到底栏：最小、标准。
   static const double _minGridToTab = 14;
-  static const double _designGridToTab = 30;
+  static const double _normalGridToTab = 24;
 
   /// 按富余高度 [spare] 分配三处留白。
   static ({double top, double card, double tab}) _gapsFor(double spare) {
-    const toDesign =
-        _designTopGap +
-        (_designCardGap - _minCardGap) +
-        (_designGridToTab - _minGridToTab);
-    final t = math.min(1.0, spare / toDesign);
-    final rest = math.max(0.0, spare - toDesign) / 2;
+    const toNormal =
+        _normalTopGap +
+        (_normalCardGap - _minCardGap) +
+        (_normalGridToTab - _minGridToTab);
+    final t = math.min(1.0, spare / toNormal);
+    final rest = math.max(0.0, spare - toNormal) / 2;
     return (
-      top: math.min(_maxTopGap, _designTopGap * t + rest),
+      top: math.min(_maxTopGap, _normalTopGap * t + rest),
       card: math.min(
         _maxCardGap,
-        _minCardGap + (_designCardGap - _minCardGap) * t + rest,
+        _minCardGap + (_normalCardGap - _minCardGap) * t + rest,
       ),
-      tab: _minGridToTab + (_designGridToTab - _minGridToTab) * t,
+      tab: _minGridToTab + (_normalGridToTab - _minGridToTab) * t,
     );
   }
 
@@ -148,6 +150,7 @@ class _HomeMainView extends StatelessWidget {
           mineLabel: l10n.tabMine,
           onSelect: (_) => onOpenMine(),
         ),
+        SizedBox(height: NuiTabBar.bottomInset(context)),
       ],
     );
   }

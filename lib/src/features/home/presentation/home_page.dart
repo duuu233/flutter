@@ -257,9 +257,8 @@ class _HomePageState extends State<HomePage> with RouteAware {
       children: [
         const NuiPageBackground(),
         SafeArea(
-          minimum: bindMode == _HomeBindMode.none
-              ? EdgeInsets.only(bottom: NuiTabBar.bottomInset(context))
-              : EdgeInsets.zero,
+          // 首页底栏要压进手势条那段安全区，底部距离由 _HomeMainView 自己留
+          bottom: bindMode != _HomeBindMode.none,
           child: bindMode == _HomeBindMode.none
               ? (waitingDevices && _debugScene == null
                     ? const PageLoading()

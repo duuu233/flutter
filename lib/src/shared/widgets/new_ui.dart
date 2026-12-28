@@ -482,14 +482,15 @@ class NuiTabBar extends StatelessWidget {
 
   static const double height = 55;
 
-  /// 底栏下沿到屏幕底边的距离，给页面 [SafeArea.minimum] 用（要在 SafeArea 之外取）。
-  /// 设计稿约 30，全面屏的手势条就在这段里；三键导航栏较高、或屏幕较矮时，只在安全区上留 8。
+  /// 底栏下沿到屏幕底边的距离，放在底栏下面；页面的 [SafeArea] 要关掉 bottom，否则会多留一份。
+  /// 全面屏统一 20（2026-12-28 产品要求比设计稿的 30 再低一点），手势条在底栏下方、不会被盖住；
+  /// 三键导航栏较高、或屏幕较矮时，在安全区上再留 8。
   static double bottomInset(BuildContext context) {
     final safeBottom = MediaQuery.paddingOf(context).bottom;
     if (safeBottom > 36 || MediaQuery.sizeOf(context).height < 700) {
       return safeBottom + 8;
     }
-    return safeBottom > 30 ? safeBottom : 30;
+    return 20;
   }
 
   final NuiTab active;
